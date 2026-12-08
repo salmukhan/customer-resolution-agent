@@ -1,5 +1,3 @@
-"""Toolkit for the retail domain."""
-
 import json
 from typing import List
 
@@ -9,65 +7,21 @@ from retail.models import (
 )
 
 def _get_order(db: RetailDB, order_id: str) -> Order:
-    """Get the order from the database.
-
-    Args:
-        order_id: The order id, such as '#W0000000'. Be careful there is a '#' symbol at the beginning of the order id.
-
-    Returns:
-        The order.
-
-    Raises:
-        ValueError: If the order is not found.
-    """
     if order_id not in db.orders:
         raise ValueError("Order not found")
     return db.orders[order_id]
 
 def _get_user(db: RetailDB, user_id: str) -> User:
-    """Get the user from the database.
-
-    Args:
-        user_id: The user id, such as 'sara_doe_496'.
-
-    Returns:
-        The user.
-
-    Raises:
-        ValueError: If the user is not found.
-    """
     if user_id not in db.users:
         raise ValueError("User not found")
     return db.users[user_id]
 
 def _get_product(db: RetailDB, product_id: str) -> Product:
-    """Get the product from the database.
-
-    Args:
-        product_id: The product id, such as '6086499569'. Be careful the product id is different from the item id.
-
-    Returns:
-        The product.
-
-    Raises:
-        ValueError: If the product is not found.
-    """
     if product_id not in db.products:
         raise ValueError("Product not found")
     return db.products[product_id]
 
 def _get_item(db: RetailDB, item_id: str) -> Variant:
-    """Get the item from the database.
-
-    Args:
-        item_id: The item id, such as '6086499569'. Be careful the item id is different from the product id.
-
-    Returns:
-        The item.
-
-    Raises:
-        ValueError: If the item is not found.
-    """
     for _, product in db.products.items():
         if item_id in product.variants:
             return product.variants[item_id]
@@ -75,18 +29,6 @@ def _get_item(db: RetailDB, item_id: str) -> Variant:
     raise ValueError("Item not found")
 
 def _get_variant(db: RetailDB, product_id: str, variant_id: str) -> Variant:
-    """Get the variant from the database.
-
-    Args:
-        product_id: The product id, such as '6086499569'. Be careful the product id is different from the item id.
-        variant_id: The variant id, such as '1008292230'.
-
-    Returns:
-        The variant.
-
-    Raises:
-        ValueError: If the variant is not found.
-    """
     product = _get_product(db, product_id)
     if variant_id not in product.variants:
         raise ValueError("Variant not found")
@@ -95,28 +37,13 @@ def _get_variant(db: RetailDB, product_id: str, variant_id: str) -> Variant:
 def _get_payment_method(
     db: RetailDB, user_id: str, payment_method_id: str
 ) -> PaymentMethod:
-    """Get the payment method from the database.
-
-    Args:
-        payment_method_id: The payment method id, such as 'gift_card_0000000' or 'credit_card_0000000'.
-
-    Returns:
-        The payment method.
-
-    Raises:
-        ValueError: If the payment method is not found.
-    """
     user = _get_user(db, user_id)
     if payment_method_id not in user.payment_methods:
         raise ValueError("Payment method not found")
     return user.payment_methods[payment_method_id]
 
 def _is_pending_order(order: Order) -> bool:
-    """Check if the order is pending. This is not a strict check, and not meant to be used for modify_items in pending orders.
-
-    Args:
-        order: The order.
-    """
+    """Not a strict check; do not use it for modify_items on pending orders."""
     return "pending" in order.status
 
 def calculate(db: RetailDB, expression: str) -> str:
@@ -217,8 +144,6 @@ def list_all_product_types(db: RetailDB) -> str:
     return json.dumps(product_dict, sort_keys=True)
 
 
-
-# --- WRITE (7) ---
 
 def cancel_pending_order(db: RetailDB, order_id: str, reason: str) -> Order:
     """Cancel a pending order. If the order is already processed or delivered,
@@ -569,8 +494,6 @@ def return_delivered_order_items(
     order.return_payment_method_id = payment_method_id
     return order
 
-
-# --- registry ---
 
 TOOLS = {
     f.__name__: f

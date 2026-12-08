@@ -16,7 +16,7 @@ def to_text(result) -> str:
 
 
 def agent_turn(client: OpenAI, messages: list[dict], db: RetailDB, usage: dict) -> str:
-    """LLM вызывает тулы, пока не ответит текстом. Дописывает всё в messages."""
+    """Call tools until the model replies with text. Appends every message to `messages`."""
     for _ in range(MAX_STEPS):
         resp = client.chat.completions.create(model=MODEL, messages=messages, tools=TOOL_SCHEMAS)
         usage["input"] += resp.usage.prompt_tokens

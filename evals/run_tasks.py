@@ -17,7 +17,6 @@ SYSTEM = "You are a customer support agent for an online store. Help the custome
 GREETING = "Hi! How can I help you today?"
 
 def diff_dbs(agent_db, gold):
-    """Печатает заказы и клиентов, которые отличаются от правильного ответа."""
     for oid, order in agent_db.orders.items():
         if order != gold.orders[oid]:
             print(f"  ORDER {oid}")

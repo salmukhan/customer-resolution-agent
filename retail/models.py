@@ -218,7 +218,6 @@ class RetailDB(BaseModel):
     )
 
     def get_statistics(self) -> dict[str, Any]:
-        """Get the statistics of the database."""
         num_products = len(self.products)
         num_users = len(self.users)
         num_orders = len(self.orders)

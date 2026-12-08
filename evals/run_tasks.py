@@ -61,8 +61,7 @@ def run_task(client, base, task):
         diff_dbs(db, gold)
     return success, latencies, usage
 
-
-if __name__ == "__main__":
+def task_metrics(n_tasks: int = 20) -> dict:
     client = OpenAI()
     base = load_db()
     successes, all_latencies, costs = [], [], []
@@ -72,7 +71,11 @@ if __name__ == "__main__":
         successes.append(success)
         all_latencies.extend(latencies)
         costs.append(usage["input"] * PRICE_IN / 1e6 + usage["output"] * PRICE_OUT / 1e6)
+    return {
+        "task_success": sum(successes) / len(successes),
+        "p50_latency_s": f"{statistics.median(all_latencies)}",
+        "cost_per_conversation_usd": f"{sum(costs) / len(costs)}"
+    }
 
-    print(f"task success: {sum(successes)}/{len(successes)} = {sum(successes) / len(successes):.0%}")
-    print(f"p50 latency = {statistics.median(all_latencies)}")
-    print(f"cost per conversation = $ {sum(costs) / len(costs)}")
+if __name__ == "__main__":
+    print(task_metrics(N_TASKS))

@@ -36,7 +36,7 @@ def evaluate(method: str, search: SearchFn, questions: list[dict], k: int = 5) -
         rank = titles.index(gold) + 1 if gold in titles else None
         ranks.append(rank)
         if rank is None:
-            misses.append(q["question"])
+            misses.append(f"{q['question']} | gold: {gold} | got: {titles}")
     recall_1 = len([r for r in ranks if r == 1]) / len(ranks)
     recall_5 = len([r for r in ranks if r is not None]) / len(ranks)
     mrr = sum([1/r for r in ranks if r is not None]) / len(ranks)

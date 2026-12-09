@@ -6,6 +6,7 @@ from functools import partial
 from typing import Callable
 
 from rag.search import connect, search_fulltext, search_vector, search_hybrid
+from rag.rerank import search_hybrid_rerank
 
 SearchFn = Callable[[str, int], list[str]]
 
@@ -47,7 +48,7 @@ def print_broken_at_1(conn, questions) -> None:
     for item in questions:
         q, gold = item["question"], item["gold_title"]
         vec = search_vector(conn, q, 5, strategy="para")
-        hyb = search_hybrid(conn, q, 5)
+        hyb = search_hybrid_rerank(conn, q, 5)
         if vec[0] == gold and hyb[0] != gold:
             print(q, gold, hyb[:3], search_fulltext(conn, q, 5)[:3])
         
@@ -58,11 +59,10 @@ if __name__ == "__main__":
             "full-text": partial(search_fulltext, conn),
             "vector · doc": partial(search_vector, conn, strategy="doc"),
             "vector · para": partial(search_vector, conn, strategy="para"),
-            "hybrid (RRF)": partial(search_hybrid, conn)
+            "hybrid (RRF)": partial(search_hybrid, conn),
+            "hybrid + rerank": partial(search_hybrid_rerank, conn)
         }
         results = [evaluate(name, fn, questions) for name, fn in methods.items()]
-
-        print_broken_at_1(conn, questions)
 
     print("| Method | recall@1 | recall@5 | MRR | p50, ms |")
     print("|---|---|---|---|---|")

@@ -6,6 +6,8 @@ from pgvector.psycopg import register_vector
 
 from rag.embeddings import embed
 
+from collections import defaultdict
+
 CANDIDATES = 20
 FTS_SQL = """
 SELECT title
@@ -48,6 +50,18 @@ def search_vector(conn, query: str, k: int = 5, strategy: str = "doc") -> list[s
 def search_fulltext(conn, question: str, k: int = 5) -> list[str]:
     return [row[0] for row in conn.execute(FTS_SQL, {"q": question, "k": k}).fetchall()]
 
+def rrf(rankings: list[list[str]], k: int = 60) -> list[str]:
+    scores: defaultdict[str, float] = defaultdict(float)
+    for ranking in rankings:
+        for rank, title in enumerate(ranking, start=1):
+            scores[title] += 1 / (k + rank)
+    return sorted(scores, key=scores.get, reverse=True)
+
+
+def search_hybrid(conn, q: str, k: int = 5) -> list[str]:
+    search_vectors_top = search_vector(conn, q, 20, strategy="para")    
+    search_fulltext_top = search_fulltext(conn, q, 20)    
+    return rrf([search_vectors_top, search_fulltext_top])[:k]
 
 if __name__ == "__main__":
     queries = [

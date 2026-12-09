@@ -1,34 +1,65 @@
 import json
-import os
+import statistics
+import time
+from dataclasses import dataclass
+from functools import partial
+from typing import Callable
 
-import psycopg
+from rag.search import connect, search_fulltext, search_vector
 
-SQL = """
-SELECT title
-FROM documents,
-     to_tsquery('english', replace(plainto_tsquery('english', %(q)s)::text, '&', '|')) AS query
-WHERE tsv @@ query
-ORDER BY ts_rank(tsv, query) DESC
-LIMIT %(k)s
-"""
+SearchFn = Callable[[str, int], list[str]]
 
-
-def search_fulltext(conn, question: str, k: int = 5) -> list[str]:
-    return [row[0] for row in conn.execute(SQL, {"q": question, "k": k}).fetchall()]
+@dataclass
+class Result:
+    method: str
+    recall_1: float
+    recall_5: float
+    mrr: float
+    p50_ms: float
+    misses: list[str]
 
 
-def recall_at_k(conn, questions: list[dict], k: int = 5) -> float:
-    counter = 0
+def load_questions(path: str = "data/rag_questions.jsonl") -> list[dict]:
+    with open(path) as f:
+        return [json.loads(line) for line in f]
+
+
+def evaluate(method: str, search: SearchFn, questions: list[dict], k: int = 5) -> Result:
+    ranks: list[int | None] = []
+    latencies: list[float] = []
+    misses: list[str] = []
     for q in questions:
-        top = search_fulltext(conn, q["question"], k)
-        if q["gold_title"] in top:
-            counter += 1
-        else:
-            print(f"MISS: {q['question']}\n  gold: {q['gold_title']}\n  got:  {top}")
-    return counter / len(questions)
+        t0 = time.perf_counter()
+        titles = search(q["question"], k)
+        latencies.append(time.perf_counter() - t0)
+        gold = q["gold_title"]
+        rank = titles.index(gold) + 1 if gold in titles else None
+        ranks.append(rank)
+        if rank is None:
+            misses.append(q["question"])
+    recall_1 = len([r for r in ranks if r == 1]) / len(ranks)
+    recall_5 = len([r for r in ranks if r is not None]) / len(ranks)
+    mrr = sum([1/r for r in ranks if r is not None]) / len(ranks)
+    p50_ms = statistics.median(latencies) * 1000
+    return Result(method, recall_1, recall_5, mrr, p50_ms, misses)
 
 
 if __name__ == "__main__":
-    questions = [json.loads(line) for line in open("data/rag_questions.jsonl")]
-    with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
-        print(f"recall@5 (full-text): {recall_at_k(conn, questions):.2f}")
+    questions = load_questions()
+    with connect() as conn:
+        methods: dict[str, SearchFn] = {
+            "full-text": partial(search_fulltext, conn),
+            "vector · doc": partial(search_vector, conn, strategy="doc"),
+            "vector · para": partial(search_vector, conn, strategy="para"),
+        }
+        results = [evaluate(name, fn, questions) for name, fn in methods.items()]
+
+    print("| Method | recall@1 | recall@5 | MRR | p50, ms |")
+    print("|---|---|---|---|---|")
+    for r in results:
+        print(f"| {r.method} | {r.recall_1:.2f} | {r.recall_5:.2f} | {r.mrr:.2f} | {r.p50_ms:.0f} |")
+        
+    for r in results:
+        print(f"\n{r.method} misses ({len(r.misses)}):")
+        for m in r.misses:
+            print("  -", m)

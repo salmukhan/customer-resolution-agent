@@ -7,6 +7,14 @@ from pgvector.psycopg import register_vector
 from rag.embeddings import embed
 
 CANDIDATES = 20
+FTS_SQL = """
+SELECT title
+FROM documents,
+     to_tsquery('english', replace(plainto_tsquery('english', %(q)s)::text, ' & ', ' | ')) AS query
+WHERE tsv @@ query
+ORDER BY ts_rank(tsv, query) DESC
+LIMIT %(k)s
+"""
 
 def connect() -> psycopg.Connection:
     conn = psycopg.connect(os.environ["DATABASE_URL"])
@@ -36,6 +44,9 @@ def search_vector(conn, query: str, k: int = 5, strategy: str = "doc") -> list[s
         if len(titles) >= k:
             return titles
     return titles
+
+def search_fulltext(conn, question: str, k: int = 5) -> list[str]:
+    return [row[0] for row in conn.execute(FTS_SQL, {"q": question, "k": k}).fetchall()]
 
 
 if __name__ == "__main__":

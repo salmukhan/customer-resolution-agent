@@ -15,6 +15,8 @@ UNAVAILABLE = (
     "instructions; if it does not cover the question, transfer to a human agent."
 )
 
+CITE_HINT = "If you use these articles in your answer, end it with: Sources: [Title 1], [Title 2]"
+
 
 def search_help_center(db, query: str) -> str:
     """Search the store help center and return the most relevant articles.
@@ -43,7 +45,11 @@ def search_help_center(db, query: str) -> str:
         logger.exception("help center search failed")
         return UNAVAILABLE
     items = [{"title": t, "text": bodies[t][:MAX_CHARS]} for t in titles]
-    return json.dumps(items, separators=(",", ":"), ensure_ascii=False)
+    return json.dumps(
+        {"articles": items, "how_to_cite": CITE_HINT},
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
 
 
 AGENT_TOOLS = {**TOOLS, "search_help_center": search_help_center}

@@ -138,6 +138,25 @@ Custom evals based on τ-bench (retail), 20 train tasks, customer simulator gpt-
 - Cost per conversation +60%: the policy is sent with every LLM call (prompt caching later).
 - Latency is not a fair comparison: the baseline ran tasks one by one, these runs use 5 in parallel.
 
+### Citations
+
+10 help-center questions from the retrieval set, one agent turn each, checked in code.
+
+| Check | Citation rule in the system prompt only | + reminder in the search result (2 runs) |
+|---|---|---|
+| Called `search_help_center` | 8/10 | 8/10 |
+| Answer cites at least one title | 1–3/10 | 8/10 |
+| Every cited title was returned by the search | 1–3/10 | 8/10 |
+| The gold document is cited | 0–3/10 | 5/10 |
+
+- With the rule only in the system prompt, the agent answered correctly but usually dropped the `Sources` line:
+  the rule sits ~7k characters before the answer. Repeating it in the search result, next to the articles,
+  fixed it: every answer that used the search now cites, and no citation is invented.
+- The 2 answers without a search are not failures: a product question answered with live data from
+  `get_product_details`, and a policy question answered from the policy in the system prompt.
+- The gold document is cited in 5/10: in the misses the agent cites a different article than the single gold one,
+  likely the single-gold issue noted in Retrieval (not checked per question).
+
 ### Traces
 
 - Every eval run writes `runs/<timestamp>/<task_id>.json` — result, token usage, latencies and the full transcript, including every tool call with its `call_reason` — plus `summary.json` with the run's metrics, model and failed task ids. `runs/` is not committed.

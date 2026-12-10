@@ -13,7 +13,9 @@ Rules:
 - Write one short, natural message at a time, like a real customer in a chat.
 - Reveal information only when the agent asks for it. Never invent details that are not in your instructions.
 - If the agent asks for something you don't know, say you don't know.
-- When your request is fully handled, or the agent cannot help, reply with exactly: {stop}"""
+- When your request is fully handled, or the agent cannot help, reply with exactly: {stop}
+- Only use facts from your instructions. If the agent asks for something that is not there
+  (an order id, a product name, an email), say you don't know or don't remember. Never invent it."""
 
 
 class CustomerSimulator:

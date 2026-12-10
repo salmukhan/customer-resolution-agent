@@ -15,7 +15,8 @@ def main() -> None:
 
     for m in messages:
         for call in m.get("tool_calls", []):
-            print(f"TOOL  {call['function']['name']}({call['function']['arguments']})")
+            print(
+                f"TOOL  {call['function']['name']}({call['function']['arguments']})")
     print(f"\nREPLY {reply}")
     print(f"USAGE {usage}")
 

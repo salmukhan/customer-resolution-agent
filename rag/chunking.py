@@ -41,7 +41,7 @@ def chunk_para(doc: Doc, max_chars: int = 500) -> list[str]:
         if buf and len(buf) + len(p) > max_chars:
             parts.append(buf)
             buf = ""
-        buf = f"{buf}\n\n{p}" if buf else p 
+        buf = f"{buf}\n\n{p}" if buf else p
     if buf:
         parts.append(buf)
     return [f"{doc.title}\n\n{part}" for part in parts]
@@ -63,15 +63,17 @@ def build_chunks(docs: list[Doc]) -> list[Chunk]:
                 ))
     return chunks
 
+
 if __name__ == "__main__":
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
         docs = load_docs(conn)
         chunks = build_chunks(docs)
-        
+
         print(Counter(c.strategy for c in chunks))
         for s in STRATEGIES:
-            print(s, "max_len:", max(len(c.content) for c in chunks if c.strategy == s))
-        
+            print(s, "max_len:", max(len(c.content)
+                  for c in chunks if c.strategy == s))
+
         policy_ids = {d.id for d in docs if d.kind == "policy"}
         for c in [c for c in chunks if c.strategy == "para" and c.document_id in policy_ids][:3]:
             print(c.content, "\n---")

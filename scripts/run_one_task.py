@@ -34,7 +34,8 @@ def main() -> None:
         sys.exit(f"Task {task_id} is not in the train split")
     success, latencies, usage, messages = run_task(OpenAI(), load_db(), task)
     print_transcript(messages)
-    print(f"\nSUCCESS {success} | agent turns {len(latencies)} | usage {usage}")
+    print(
+        f"\nSUCCESS {success} | agent turns {len(latencies)} | usage {usage}")
 
 
 if __name__ == "__main__":

@@ -27,7 +27,8 @@ def rerank(conn, q: str, titles: list[str], k: int = 5) -> list[str]:
     bodies = dict(conn.execute(
         "SELECT title, body FROM documents WHERE title = ANY(%s)", (titles,)
     ).fetchall())
-    candidates = "\n\n".join(f"[{i}] {t}\n{bodies[t][:MAX_CHARS]}" for i, t in enumerate(titles, start=1))
+    candidates = "\n\n".join(
+        f"[{i}] {t}\n{bodies[t][:MAX_CHARS]}" for i, t in enumerate(titles, start=1))
     response = _client().responses.parse(
         model=RERANK_MODEL,
         instructions=INSTRUCTIONS,

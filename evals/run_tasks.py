@@ -15,15 +15,19 @@ VERBOSE = False
 PRICE_IN, PRICE_OUT = 0.4, 1.5
 GREETING = "Hi! How can I help you today?"
 
+
 def diff_dbs(agent_db, gold):
     for oid, order in agent_db.orders.items():
         if order != gold.orders[oid]:
             print(f"  ORDER {oid}")
-            print(f"    agent: {order.model_dump(exclude={'items', 'address', 'fulfillments'})}")
-            print(f"    gold:  {gold.orders[oid].model_dump(exclude={'items', 'address', 'fulfillments'})}")
+            print(
+                f"    agent: {order.model_dump(exclude={'items', 'address', 'fulfillments'})}")
+            print(
+                f"    gold:  {gold.orders[oid].model_dump(exclude={'items', 'address', 'fulfillments'})}")
     for uid, user in agent_db.users.items():
         if user != gold.users[uid]:
             print(f"  USER {uid} differs")
+
 
 def gold_db(base, task):
     db = base.model_copy(deep=True)
@@ -33,6 +37,7 @@ def gold_db(base, task):
         except Exception:
             pass
     return db
+
 
 def run_task(client, base, task):
     db = base.model_copy(deep=True)
@@ -59,6 +64,7 @@ def run_task(client, base, task):
         diff_dbs(db, gold)
     return success, latencies, usage, messages
 
+
 def task_metrics(n_tasks: int = 20) -> dict:
     client = OpenAI()
     base = load_db()
@@ -74,6 +80,7 @@ def task_metrics(n_tasks: int = 20) -> dict:
         "p50_latency_s": f"{statistics.median(all_latencies)}",
         "cost_per_conversation_usd": f"{sum(costs) / len(costs)}"
     }
+
 
 if __name__ == "__main__":
     print(task_metrics(N_TASKS))

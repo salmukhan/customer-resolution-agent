@@ -13,6 +13,7 @@ MAX_STEPS = 10
 
 SYSTEM_MESSAGE = {"role": "system", "content": SYSTEM_PROMPT}
 
+
 def to_text(result) -> str:
     return result.model_dump_json() if hasattr(result, "model_dump_json") else str(result)
 
@@ -25,7 +26,7 @@ def agent_turn(client: OpenAI, messages: list[dict], db: RetailDB, usage: dict) 
             messages=[SYSTEM_MESSAGE, *messages],
             tools=AGENT_TOOL_SCHEMAS,
             parallel_tool_calls=False,
-        )        
+        )
         usage["input"] += resp.usage.prompt_tokens
         usage["output"] += resp.usage.completion_tokens
         msg = resp.choices[0].message
@@ -48,7 +49,8 @@ def agent_turn(client: OpenAI, messages: list[dict], db: RetailDB, usage: dict) 
                 args = json.loads(call.function.arguments)
                 reason = args.pop(REASON_FIELD, "")
                 result = to_text(AGENT_TOOLS[call.function.name](db, **args))
-            except Exception as e: 
+            except Exception as e:
                 result = f"Error: {e}"
-            messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
+            messages.append(
+                {"role": "tool", "tool_call_id": call.id, "content": result})
     return "Sorry, I couldn't complete this. Let me transfer you to a human agent."

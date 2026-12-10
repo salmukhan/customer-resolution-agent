@@ -6,20 +6,24 @@ from retail.models import (
     RetailDB, User, UserAddress, Variant,
 )
 
+
 def _get_order(db: RetailDB, order_id: str) -> Order:
     if order_id not in db.orders:
         raise ValueError("Order not found")
     return db.orders[order_id]
+
 
 def _get_user(db: RetailDB, user_id: str) -> User:
     if user_id not in db.users:
         raise ValueError("User not found")
     return db.users[user_id]
 
+
 def _get_product(db: RetailDB, product_id: str) -> Product:
     if product_id not in db.products:
         raise ValueError("Product not found")
     return db.products[product_id]
+
 
 def _get_item(db: RetailDB, item_id: str) -> Variant:
     for _, product in db.products.items():
@@ -28,11 +32,13 @@ def _get_item(db: RetailDB, item_id: str) -> Variant:
 
     raise ValueError("Item not found")
 
+
 def _get_variant(db: RetailDB, product_id: str, variant_id: str) -> Variant:
     product = _get_product(db, product_id)
     if variant_id not in product.variants:
         raise ValueError("Variant not found")
     return product.variants[variant_id]
+
 
 def _get_payment_method(
     db: RetailDB, user_id: str, payment_method_id: str
@@ -42,9 +48,11 @@ def _get_payment_method(
         raise ValueError("Payment method not found")
     return user.payment_methods[payment_method_id]
 
+
 def _is_pending_order(order: Order) -> bool:
     """Not a strict check; do not use it for modify_items on pending orders."""
     return "pending" in order.status
+
 
 def calculate(db: RetailDB, expression: str) -> str:
     """Calculate the result of a mathematical expression.
@@ -68,6 +76,7 @@ def transfer_to_human_agents(db: RetailDB, summary: str) -> str:
         summary: A summary of the user's issue.
     """
     return "Transfer successful"
+
 
 def find_user_id_by_email(db: RetailDB, email: str) -> str:
     """Find user id by email.
@@ -142,7 +151,6 @@ def list_all_product_types(db: RetailDB) -> str:
     """
     product_dict = {p.name: p.product_id for p in db.products.values()}
     return json.dumps(product_dict, sort_keys=True)
-
 
 
 def cancel_pending_order(db: RetailDB, order_id: str, reason: str) -> Order:
@@ -221,7 +229,8 @@ def exchange_delivered_order_items(
 
     diff_price = 0
     for item_id, new_item_id in zip(item_ids, new_item_ids):
-        item = next((item for item in order.items if item.item_id == item_id), None)
+        item = next(
+            (item for item in order.items if item.item_id == item_id), None)
         if item is None:
             raise ValueError(f"Item {item_id} not found")
         product_id = item.product_id
@@ -319,7 +328,8 @@ def modify_pending_order_items(
             raise ValueError(
                 "The new item id should be different from the old item id"
             )
-        item = next((item for item in order.items if item.item_id == item_id), None)
+        item = next(
+            (item for item in order.items if item.item_id == item_id), None)
         if item is None:
             raise ValueError(f"Item {item_id} not found")
         product_id = item.product_id
@@ -334,7 +344,8 @@ def modify_pending_order_items(
     payment_method = _get_payment_method(db, order.user_id, payment_method_id)
 
     if isinstance(payment_method, GiftCard) and payment_method.balance < diff_price:
-        raise ValueError("Insufficient gift card balance to pay for the new item")
+        raise ValueError(
+            "Insufficient gift card balance to pay for the new item")
 
     order.payment_history.append(
         OrderPayment(
@@ -349,7 +360,8 @@ def modify_pending_order_items(
 
     # τ quirk kept 1:1: `variant` comes from the last iteration of the loop above
     for item_id, new_item_id in zip(item_ids, new_item_ids):
-        item = next((item for item in order.items if item.item_id == item_id), None)
+        item = next(
+            (item for item in order.items if item.item_id == item_id), None)
         if item is None:
             raise ValueError(f"Item {item_id} not found")
         item.item_id = new_item_id
@@ -380,7 +392,8 @@ def modify_pending_order_payment(
         len(order.payment_history) != 1
         or order.payment_history[0].transaction_type != "payment"
     ):
-        raise ValueError("There should be exactly one payment for a pending order")
+        raise ValueError(
+            "There should be exactly one payment for a pending order")
 
     if order.payment_history[0].payment_method_id == payment_method_id:
         raise ValueError(
@@ -482,7 +495,8 @@ def return_delivered_order_items(
         not isinstance(payment_method, GiftCard)
         and payment_method_id != order.payment_history[0].payment_method_id
     ):
-        raise ValueError("Payment method should be the original payment method")
+        raise ValueError(
+            "Payment method should be the original payment method")
 
     all_item_ids = [item.item_id for item in order.items]
     for item_id in item_ids:

@@ -15,6 +15,7 @@ UNAVAILABLE = (
     "instructions; if it does not cover the question, transfer to a human agent."
 )
 
+
 def search_help_center(db, query: str) -> str:
     """Search the store help center and return the most relevant articles.
 
@@ -43,5 +44,6 @@ def search_help_center(db, query: str) -> str:
         return UNAVAILABLE
     items = [{"title": t, "text": bodies[t][:MAX_CHARS]} for t in titles]
     return json.dumps(items, separators=(",", ":"), ensure_ascii=False)
+
 
 AGENT_TOOLS = {**TOOLS, "search_help_center": search_help_center}

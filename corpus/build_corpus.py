@@ -33,7 +33,8 @@ def catalog_docs() -> list[tuple[str, str]]:
             options = ", ".join(f"{k}: {val}" for k, val in v.options.items())
             status = "in stock" if v.available else "out of stock"
             variant_lines.append(f"- {options} — ${v.price:.2f} ({status})")
-        body = f"{product.name} is available in these variants:\n" + "\n".join(variant_lines)
+        body = f"{product.name} is available in these variants:\n" + \
+            "\n".join(variant_lines)
         docs.append((product.name, body))
     return docs
 
@@ -43,7 +44,8 @@ def save(kind: str, docs: list[tuple[str, str]]) -> None:
         conn.execute("DELETE FROM documents WHERE kind = %s", (kind,))
         conn.cursor().executemany(
             "INSERT INTO documents (kind, title, body, source_section) VALUES (%s, %s, %s, %s)",
-            [(kind, title, body, title if kind == "policy" else None) for title, body in docs],
+            [(kind, title, body, title if kind == "policy" else None)
+             for title, body in docs],
         )
 
 

@@ -12,7 +12,8 @@ class Variant(BaseModel):
     options: Dict[str, str] = Field(
         description="Dictionary of option names to values (e.g. {'color': 'blue', 'size': 'large'})"
     )
-    available: bool = Field(description="Whether this variant is currently in stock")
+    available: bool = Field(
+        description="Whether this variant is currently in stock")
     price: float = Field(description="Price of this variant")
 
 
@@ -53,7 +54,8 @@ class CreditCard(PaymentMethodBase):
     source: Literal["credit_card"] = Field(
         description="Indicates this is a credit card payment method"
     )
-    brand: str = Field(description="Credit card brand (e.g., visa, mastercard)")
+    brand: str = Field(
+        description="Credit card brand (e.g., visa, mastercard)")
     last_four: str = Field(description="Last four digits of the credit card")
 
 
@@ -84,13 +86,15 @@ class User(BaseModel):
     payment_methods: Dict[str, PaymentMethod] = Field(
         description="Dictionary of payment methods indexed by payment method ID"
     )
-    orders: List[str] = Field(description="List of order IDs associated with this user")
+    orders: List[str] = Field(
+        description="List of order IDs associated with this user")
 
 
 class OrderFullfilment(BaseModel):
     """Represents the fulfillment details for items in an order"""
 
-    tracking_id: list[str] = Field(description="List of tracking IDs for shipments")
+    tracking_id: list[str] = Field(
+        description="List of tracking IDs for shipments")
     item_ids: list[str] = Field(
         description="List of item IDs included in this fulfillment"
     )
@@ -103,7 +107,8 @@ class OrderItem(BaseModel):
     product_id: str = Field(description="ID of the product")
     item_id: str = Field(description="ID of the specific variant")
     price: float = Field(description="Price of the item at time of purchase")
-    options: Dict[str, str] = Field(description="Options selected for this item")
+    options: Dict[str, str] = Field(
+        description="Options selected for this item")
 
 
 OrderPaymentType = Literal["payment", "refund"]
@@ -143,7 +148,8 @@ class BaseOrder(BaseModel):
     fulfillments: List[OrderFullfilment] = Field(
         description="Fulfillments of the order"
     )
-    payment_history: List[OrderPayment] = Field(description="Payments of the order")
+    payment_history: List[OrderPayment] = Field(
+        description="Payments of the order")
     cancel_reason: Optional[CancelReason] = Field(
         description="Reason for cancelling the order. Can'no longer needed' or 'ordered by mistake'",
         default=None,
@@ -179,7 +185,8 @@ class Order(BaseModel):
     fulfillments: List[OrderFullfilment] = Field(
         description="Fulfillments of the order"
     )
-    payment_history: List[OrderPayment] = Field(description="Payments of the order")
+    payment_history: List[OrderPayment] = Field(
+        description="Payments of the order")
     cancel_reason: Optional[CancelReason] = Field(
         description="Reason for cancelling the order. Should be 'no longer needed' or 'ordered by mistake'",
         default=None,

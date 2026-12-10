@@ -21,9 +21,9 @@ class CustomerSimulator:
         self.client = client
         self.model = model
         self.messages = [{
-            "role": "system", 
+            "role": "system",
             "content": SYSTEM.format(instructions=json.dumps(instructions, indent=2), stop=STOP)
-            }]
+        }]
 
     def respond(self, agent_message: str) -> str:
         self.messages.append({

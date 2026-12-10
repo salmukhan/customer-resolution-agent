@@ -10,6 +10,7 @@ from rag.rerank import search_hybrid_rerank
 
 SearchFn = Callable[[str, int], list[str]]
 
+
 @dataclass
 class Result:
     method: str
@@ -44,6 +45,7 @@ def evaluate(method: str, search: SearchFn, questions: list[dict], k: int = 5) -
     p50_ms = statistics.median(latencies) * 1000
     return Result(method, recall_1, recall_5, mrr, p50_ms, misses)
 
+
 def print_broken_at_1(conn, questions) -> None:
     for item in questions:
         q, gold = item["question"], item["gold_title"]
@@ -51,7 +53,8 @@ def print_broken_at_1(conn, questions) -> None:
         hyb = search_hybrid_rerank(conn, q, 5)
         if vec[0] == gold and hyb[0] != gold:
             print(q, gold, hyb[:3], search_fulltext(conn, q, 5)[:3])
-        
+
+
 if __name__ == "__main__":
     questions = load_questions()
     with connect() as conn:
@@ -62,13 +65,15 @@ if __name__ == "__main__":
             "hybrid (RRF)": partial(search_hybrid, conn),
             "hybrid + rerank": partial(search_hybrid_rerank, conn)
         }
-        results = [evaluate(name, fn, questions) for name, fn in methods.items()]
+        results = [evaluate(name, fn, questions)
+                   for name, fn in methods.items()]
 
     print("| Method | recall@1 | recall@5 | MRR | p50, ms |")
     print("|---|---|---|---|---|")
     for r in results:
-        print(f"| {r.method} | {r.recall_1:.2f} | {r.recall_5:.2f} | {r.mrr:.2f} | {r.p50_ms:.0f} |")
-        
+        print(
+            f"| {r.method} | {r.recall_1:.2f} | {r.recall_5:.2f} | {r.mrr:.2f} | {r.p50_ms:.0f} |")
+
     for r in results:
         print(f"\n{r.method} misses ({len(r.misses)}):")
         for m in r.misses:

@@ -13,7 +13,6 @@ N_TASKS = 20
 MAX_TURNS = 15
 VERBOSE = False
 PRICE_IN, PRICE_OUT = 0.4, 1.5
-SYSTEM = "You are a customer support agent for an online store. Help the customer using the available tools."
 GREETING = "Hi! How can I help you today?"
 
 def diff_dbs(agent_db, gold):
@@ -38,7 +37,7 @@ def gold_db(base, task):
 def run_task(client, base, task):
     db = base.model_copy(deep=True)
     sim = CustomerSimulator(client, task["user_scenario"]["instructions"])
-    messages = [{"role": "system", "content": SYSTEM}, {"role": "assistant", "content": GREETING}]
+    messages = [{"role": "assistant", "content": GREETING}]
     usage = {"input": 0, "output": 0}
     latencies = []
     agent_msg = GREETING
@@ -58,14 +57,14 @@ def run_task(client, base, task):
     success = db_hash(db) == db_hash(gold)
     if not success and VERBOSE:
         diff_dbs(db, gold)
-    return success, latencies, usage
+    return success, latencies, usage, messages
 
 def task_metrics(n_tasks: int = 20) -> dict:
     client = OpenAI()
     base = load_db()
     successes, all_latencies, costs = [], [], []
     for task in load_tasks("train")[:N_TASKS]:
-        success, latencies, usage = run_task(client, base, task)
+        success, latencies, usage, _ = run_task(client, base, task)
         print(f"{task['id']} {'✅' if success else '❌'}")
         successes.append(success)
         all_latencies.extend(latencies)

@@ -4,12 +4,14 @@ from openai import OpenAI
 
 from retail.models import RetailDB
 
-from agent.tool_schemas import AGENT_TOOL_SCHEMAS
+from agent.tool_schemas import AGENT_TOOL_SCHEMAS, REASON_FIELD
 from agent.tools import AGENT_TOOLS
+from agent.prompt import SYSTEM_PROMPT
 
 MODEL = "gpt-4.1-mini"
 MAX_STEPS = 10
 
+SYSTEM_MESSAGE = {"role": "system", "content": SYSTEM_PROMPT}
 
 def to_text(result) -> str:
     return result.model_dump_json() if hasattr(result, "model_dump_json") else str(result)
@@ -18,7 +20,12 @@ def to_text(result) -> str:
 def agent_turn(client: OpenAI, messages: list[dict], db: RetailDB, usage: dict) -> str:
     """Call tools until the model replies with text. Appends every message to `messages`."""
     for _ in range(MAX_STEPS):
-        resp = client.chat.completions.create(model=MODEL, messages=messages, tools=AGENT_TOOL_SCHEMAS)
+        resp = client.chat.completions.create(
+            model=MODEL,
+            messages=[SYSTEM_MESSAGE, *messages],
+            tools=AGENT_TOOL_SCHEMAS,
+            parallel_tool_calls=False,
+        )        
         usage["input"] += resp.usage.prompt_tokens
         usage["output"] += resp.usage.completion_tokens
         msg = resp.choices[0].message
@@ -39,6 +46,7 @@ def agent_turn(client: OpenAI, messages: list[dict], db: RetailDB, usage: dict) 
         for call in msg.tool_calls:
             try:
                 args = json.loads(call.function.arguments)
+                reason = args.pop(REASON_FIELD, "")
                 result = to_text(AGENT_TOOLS[call.function.name](db, **args))
             except Exception as e: 
                 result = f"Error: {e}"

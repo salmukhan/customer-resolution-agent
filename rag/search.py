@@ -63,6 +63,14 @@ def search_hybrid(conn, q: str, k: int = 5) -> list[str]:
     search_fulltext_top = search_fulltext(conn, q, 20)    
     return rrf([search_vectors_top, search_fulltext_top])[:k]
 
+def fetch_bodies(conn, titles: list[str]) -> dict[str, str]:
+    """Return {title: body} for the given titles."""
+    rows = conn.execute(
+        "SELECT title, body FROM documents WHERE title = ANY(%s)",
+        (titles,),
+    ).fetchall()
+    return dict(rows)
+
 if __name__ == "__main__":
     queries = [
         "I want my money back, the shoes don't fit",

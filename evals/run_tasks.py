@@ -1,18 +1,23 @@
 import statistics
+import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 
 from openai import OpenAI
 
-from agent.loop import agent_turn
+from agent.loop import MODEL, agent_turn
 from evals.simulator import CustomerSimulator, is_done
 from evals.tasks import load_tasks
+from evals.traces import new_run_dir, save_summary, save_trace
 from retail.db import db_hash, load_db
 from retail.tools import TOOLS
 
 N_TASKS = 20
 MAX_TURNS = 15
+WORKERS = 5
 VERBOSE = False
-PRICE_IN, PRICE_OUT = 0.4, 1.5
+PRICE_IN, PRICE_OUT = 0.4, 1.5  # USD per 1M tokens
 GREETING = "Hi! How can I help you today?"
 
 
@@ -65,22 +70,49 @@ def run_task(client, base, task):
     return success, latencies, usage, messages
 
 
-def task_metrics(n_tasks: int = 20) -> dict:
+def run_and_report(client, base, task):
+    """Run one task in a worker thread; never let one failure kill the whole run."""
+    try:
+        result = run_task(client, base, task)
+    except Exception as e:  # one broken task must not lose 20 minutes of results
+        print(f"{task['id']}: ERROR {e}", flush=True)
+        return False, [], {"input": 0, "output": 0}, [{"role": "error", "content": str(e)}]
+    print(f"{task['id']}: {'✅' if result[0] else '❌'}", flush=True)
+    return result
+
+
+def cost_usd(usage: dict) -> float:
+    return (usage["input"] * PRICE_IN + usage["output"] * PRICE_OUT) / 1e6
+
+
+def task_metrics(n_tasks: int = N_TASKS) -> dict:
+    """Run n train tasks in parallel, save one trace per task, return aggregate metrics."""
     client = OpenAI()
     base = load_db()
+    tasks = load_tasks("train")[:n_tasks]
+    run_dir = new_run_dir()
+
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        results = list(pool.map(partial(run_and_report, client, base), tasks))
+
     successes, all_latencies, costs = [], [], []
-    for task in load_tasks("train")[:N_TASKS]:
-        success, latencies, usage, _ = run_task(client, base, task)
-        print(f"{task['id']} {'✅' if success else '❌'}")
+    for task, (success, latencies, usage, messages) in zip(tasks, results, strict=True):
+        save_trace(run_dir, task["id"], success, usage, latencies, messages)
         successes.append(success)
         all_latencies.extend(latencies)
-        costs.append(usage["input"] * PRICE_IN / 1e6 + usage["output"] * PRICE_OUT / 1e6)
-    return {
+        costs.append(cost_usd(usage))
+
+    summary = {
         "task_success": sum(successes) / len(successes),
-        "p50_latency_s": f"{statistics.median(all_latencies)}",
-        "cost_per_conversation_usd": f"{sum(costs) / len(costs)}"
+        "p50_latency_s": round(statistics.median(all_latencies), 2) if all_latencies else None,
+        "cost_per_conversation_usd": round(sum(costs) / len(costs), 4),
     }
+    failed_ids = [t["id"] for t, ok in zip(tasks, successes) if not ok]
+    save_summary(run_dir, {"model": MODEL, "n_tasks": n_tasks,
+                 **summary, "failed_ids": failed_ids})
+    print(f"traces: {run_dir}")
+    return summary
 
 
 if __name__ == "__main__":
-    print(task_metrics(N_TASKS))
+    print(task_metrics(int(sys.argv[1]) if len(sys.argv) > 1 else N_TASKS))

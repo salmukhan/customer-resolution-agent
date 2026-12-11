@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from retail.models import RetailDB
 
 from agent.approval import PendingCall
+from agent.handoff import Handoff
 
 AUTH_TOOLS = {"find_user_id_by_email", "find_user_id_by_name_zip"}
 
@@ -25,6 +26,7 @@ class AccessDenied(Exception):
 class Session:
     user_id: str | None = None
     pending: PendingCall | None = None
+    handoff: Handoff | None = None
 
     def authenticate(self, user_id: str) -> None:
         if self.user_id is None:

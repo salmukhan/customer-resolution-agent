@@ -11,6 +11,7 @@ from agent.gate import Session
 from agent.loop import agent_turn, resume
 from retail.db import load_db
 from retail.models import RetailDB
+from agent.handoff import Handoff
 
 app = FastAPI(title="Customer Resolution Agent")
 
@@ -35,6 +36,7 @@ class Conversation:
 
 CONVERSATIONS: dict[str, Conversation] = {}
 APPROVALS: dict[str, str] = {}
+HANDOFFS: dict[str, Handoff] = {}
 
 
 class ChatIn(BaseModel):
@@ -60,6 +62,8 @@ class ChatOut(BaseModel):
 
 
 def to_out(cid: str, conv: Conversation, out: str | ApprovalRequest) -> ChatOut:
+    if conv.session.handoff is not None:
+        HANDOFFS[cid] = conv.session.handoff
     if isinstance(out, ApprovalRequest):
         approval_id = conv.session.pending.call_id
         APPROVALS[approval_id] = cid
@@ -81,6 +85,8 @@ def chat(body: ChatIn, client: OpenAI = Depends(get_client)) -> ChatOut:
             raise HTTPException(404, "Conversation not found")
         if conv.session.pending is not None:
             raise HTTPException(409, "Approval pending: decide it first")
+        if conv.session.handoff is not None:
+            raise HTTPException(409, "Handed off to a human agent")
     conv.messages.append({"role": "user", "content": body.message})
     out = agent_turn(client, conv.messages, conv.db,
                      conv.usage, conv.session, DeferredApprover())
@@ -98,3 +104,8 @@ def decide(approval_id: str, body: DecisionIn, client: OpenAI = Depends(get_clie
     out = resume(client, conv.messages, conv.db, conv.usage, conv.session, body.approved,
                  DeferredApprover())
     return to_out(cid, conv, out)
+
+
+@app.get("/handoffs")
+def handoffs() -> list[dict]:
+    return [{"conversation_id": cid, **h.model_dump()} for cid, h in HANDOFFS.items()]

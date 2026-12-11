@@ -10,6 +10,7 @@ from agent.prompt import SYSTEM_PROMPT
 from agent.gate import AUTH_TOOLS, AccessDenied, Session, check_access
 from agent.approval import (ApprovalPending, ApprovalRequest, Approver, AutoApprove,
                             AutoReject, PendingCall, run_write)
+from agent.handoff import TRANSFER_TOOL, Handoff, STEP_LIMIT_REPLY
 from retail.tools import WRITE_TOOLS
 
 MODEL = "gpt-4.1-mini"
@@ -60,6 +61,12 @@ def agent_turn(client: OpenAI, messages: list[dict], db: RetailDB, usage: dict,
                 if name in AUTH_TOOLS:
                     session.authenticate(raw)
                 result = to_text(raw)
+                if name == TRANSFER_TOOL:
+                    session.handoff = Handoff(
+                        reason="customer_request",
+                        summary=args["summary"],
+                        user_id=session.user_id
+                    )
             except AccessDenied as e:
                 result = f"Access denied: {e}"
             except ApprovalPending as e:
@@ -69,7 +76,14 @@ def agent_turn(client: OpenAI, messages: list[dict], db: RetailDB, usage: dict,
                 result = f"Error: {e}"
             messages.append(
                 {"role": "tool", "tool_call_id": call.id, "content": result})
-    return "Sorry, I couldn't complete this. Let me transfer you to a human agent."
+    last = next((m["content"] for m in reversed(messages)
+                 if m["role"] == "user"), "")
+    session.handoff = Handoff(
+        reason="step_limit",
+        summary=f"Agent hit the step limit. Last customer message: {last}",
+        user_id=session.user_id
+    )
+    return STEP_LIMIT_REPLY
 
 
 def resume(client: OpenAI, messages: list[dict], db: RetailDB, usage: dict,

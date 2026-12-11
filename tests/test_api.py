@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from api.main import APPROVALS, CONVERSATIONS, app, base_db, get_client
+from api.main import APPROVALS, CONVERSATIONS, HANDOFFS, app, base_db, get_client
 from tests.fakes import FakeClient, text, tool_call
 
 
@@ -12,6 +12,7 @@ def api():
     app.dependency_overrides[get_client] = lambda: FakeClient()
     yield TestClient(app)
     app.dependency_overrides.clear()
+    HANDOFFS.clear()
 
 
 @pytest.fixture
@@ -69,3 +70,18 @@ def test_chat_while_pending_is_conflict(api, order):
 def test_unknown_approval_is_not_found(api):
     r = api.post("/approvals/nope", json={"approved": True})
     assert r.status_code == 404
+
+
+def test_handoff_reaches_inbox_and_blocks_chat(api):
+    fake = FakeClient(
+        tool_call("c1", "transfer_to_human_agents",
+                  {"summary": "Wants a human"}),
+        text("Transferring you now."),
+    )
+    app.dependency_overrides[get_client] = lambda: fake
+    cid = api.post(
+        "/chat", json={"message": "human please"}).json()["conversation_id"]
+
+    assert api.get("/handoffs").json()[0]["conversation_id"] == cid
+    assert api.post(
+        "/chat", json={"conversation_id": cid, "message": "hello?"}).status_code == 409

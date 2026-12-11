@@ -7,6 +7,8 @@ from functools import partial
 from openai import OpenAI
 
 from agent.loop import MODEL, agent_turn
+from agent.approval import AutoApprove
+from agent.gate import Session
 from evals.simulator import CustomerSimulator, is_done
 from evals.tasks import load_tasks
 from evals.traces import new_run_dir, save_summary, save_trace
@@ -46,6 +48,7 @@ def gold_db(base, task):
 
 def run_task(client, base, task):
     db = base.model_copy(deep=True)
+    session = Session()
     sim = CustomerSimulator(client, task["user_scenario"]["instructions"])
     messages = [{"role": "assistant", "content": GREETING}]
     usage = {"input": 0, "output": 0}
@@ -59,10 +62,13 @@ def run_task(client, base, task):
             break
         messages.append({"role": "user", "content": customer})
         t0 = time.perf_counter()
-        agent_msg = agent_turn(client, messages, db, usage)
+        agent_msg = agent_turn(client, messages, db,
+                               usage, session, AutoApprove())
         latencies.append(time.perf_counter() - t0)
         if VERBOSE:
             print(f"  AGENT: {agent_msg}")
+        if session.handoff is not None:
+            break
     gold = gold_db(base, task)
     success = db_hash(db) == db_hash(gold)
     if not success and VERBOSE:
@@ -74,7 +80,7 @@ def run_and_report(client, base, task):
     """Run one task in a worker thread; never let one failure kill the whole run."""
     try:
         result = run_task(client, base, task)
-    except Exception as e:  # one broken task must not lose 20 minutes of results
+    except Exception as e:
         print(f"{task['id']}: ERROR {e}", flush=True)
         return False, [], {"input": 0, "output": 0}, [{"role": "error", "content": str(e)}]
     print(f"{task['id']}: {'✅' if result[0] else '❌'}", flush=True)

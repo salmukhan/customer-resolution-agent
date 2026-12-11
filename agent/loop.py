@@ -8,7 +8,9 @@ from agent.tool_schemas import AGENT_TOOL_SCHEMAS, REASON_FIELD
 from agent.tools import AGENT_TOOLS
 from agent.prompt import SYSTEM_PROMPT
 from agent.gate import AUTH_TOOLS, AccessDenied, Session, check_access
-from agent.approval import run_write, Approver, WRITE_TOOLS
+from agent.approval import (ApprovalPending, ApprovalRequest, Approver, AutoApprove,
+                            AutoReject, PendingCall, run_write)
+from retail.tools import WRITE_TOOLS
 
 MODEL = "gpt-4.1-mini"
 MAX_STEPS = 10
@@ -21,7 +23,7 @@ def to_text(result) -> str:
 
 
 def agent_turn(client: OpenAI, messages: list[dict], db: RetailDB, usage: dict,
-               session: Session, approver: Approver) -> str:
+               session: Session, approver: Approver) -> str | ApprovalRequest:
     """Call tools until the model replies with text. Appends every message to `messages`."""
     for _ in range(MAX_STEPS):
         resp = client.chat.completions.create(
@@ -60,8 +62,29 @@ def agent_turn(client: OpenAI, messages: list[dict], db: RetailDB, usage: dict,
                 result = to_text(raw)
             except AccessDenied as e:
                 result = f"Access denied: {e}"
+            except ApprovalPending as e:
+                session.pending = PendingCall(call.id, e.request)
+                return e.request
             except Exception as e:
                 result = f"Error: {e}"
             messages.append(
                 {"role": "tool", "tool_call_id": call.id, "content": result})
     return "Sorry, I couldn't complete this. Let me transfer you to a human agent."
+
+
+def resume(client: OpenAI, messages: list[dict], db: RetailDB, usage: dict,
+           session: Session, approved: bool, approver: Approver) -> str | ApprovalRequest:
+    """Finish the paused tool call with the human's decision, then continue the turn."""
+    pending = session.pending
+    if pending is None:
+        raise ValueError("nothing to resume")
+    session.pending = None
+    try:
+        raw = run_write(pending.request.tool, pending.request.args, db,
+                        AutoApprove() if approved else AutoReject())
+        result = to_text(raw)
+    except ValueError as e:
+        result = f"Error: {e}"
+    messages.append(
+        {"role": "tool", "tool_call_id": pending.call_id, "content": result})
+    return agent_turn(client, messages, db, usage, session, approver)

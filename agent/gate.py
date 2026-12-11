@@ -2,6 +2,8 @@ from dataclasses import dataclass
 
 from retail.models import RetailDB
 
+from agent.approval import PendingCall
+
 AUTH_TOOLS = {"find_user_id_by_email", "find_user_id_by_name_zip"}
 
 NOT_AUTHENTICATED = (
@@ -22,6 +24,7 @@ class AccessDenied(Exception):
 @dataclass
 class Session:
     user_id: str | None = None
+    pending: PendingCall | None = None
 
     def authenticate(self, user_id: str) -> None:
         if self.user_id is None:

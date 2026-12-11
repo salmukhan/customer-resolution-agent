@@ -13,7 +13,7 @@ REJECTED = ("The human reviewer rejected this action. Tell the customer it was n
 class ApprovalRequest:
     tool: str
     args: dict
-    preview: str  # human-readable diff from the dry run
+    preview: str
 
 
 class Approver(Protocol):
@@ -35,6 +35,27 @@ class ConsoleApprover:
         print(
             f"\nTool: {request.tool}\nArgs: {request.args}\nChanges:\n{request.preview}")
         return input("Approve? [y/N] ").strip().lower() == "y"
+
+
+class ApprovalPending(Exception):
+    """Raised to pause the turn: a human must decide before the write runs."""
+
+    def __init__(self, request: ApprovalRequest):
+        super().__init__(f"approval pending for {request.tool}")
+        self.request = request
+
+
+class DeferredApprover:
+    """HTTP approver: never decides now, pauses the turn instead."""
+
+    def decide(self, request: ApprovalRequest) -> bool:
+        raise ApprovalPending(request)
+
+
+@dataclass
+class PendingCall:
+    call_id: str
+    request: ApprovalRequest
 
 
 def _diff(label: str, old_obj, new_obj) -> list[str]:

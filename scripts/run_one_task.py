@@ -1,4 +1,3 @@
-# scripts/run_one_task.py
 """Run one train task (agent vs customer simulator) and print the full transcript."""
 import sys
 

@@ -1,4 +1,3 @@
-# scripts/ask_agent.py
 """Ask the agent one question and print every tool call it makes."""
 import sys
 

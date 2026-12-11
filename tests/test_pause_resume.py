@@ -37,7 +37,7 @@ def test_write_pauses_the_turn(db, setup):
 
     assert isinstance(out, ApprovalRequest)
     assert session.pending.call_id == "call_1"
-    assert db_hash(db) == before  # nothing happened yet
+    assert db_hash(db) == before
 
 
 def test_resume_approved_applies_and_continues(db, setup):

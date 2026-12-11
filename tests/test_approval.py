@@ -1,4 +1,3 @@
-# tests/test_approval.py
 import pytest
 
 from agent.approval import REJECTED, AutoApprove, AutoReject, run_write

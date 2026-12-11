@@ -1,4 +1,3 @@
-# agent/approval.py
 from dataclasses import dataclass
 from typing import Protocol
 

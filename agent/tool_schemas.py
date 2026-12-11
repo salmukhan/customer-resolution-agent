@@ -58,7 +58,7 @@ def with_reason(schema: dict) -> dict:
     schema = copy.deepcopy(schema)
     params = schema["function"]["parameters"]
     props = params.setdefault("properties", {})
-    if REASON_FIELD in props:  # fail fast on a name clash with a real tool argument
+    if REASON_FIELD in props:
         raise ValueError(
             f"{schema['function']['name']} already has '{REASON_FIELD}'")
     props[REASON_FIELD] = REASON

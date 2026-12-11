@@ -1,0 +1,71 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from api.main import APPROVALS, CONVERSATIONS, app, base_db, get_client
+from tests.fakes import FakeClient, text, tool_call
+
+
+@pytest.fixture
+def api():
+    CONVERSATIONS.clear()
+    APPROVALS.clear()
+    app.dependency_overrides[get_client] = lambda: FakeClient()
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def order():
+    """A pending order and its owner's email."""
+    db = base_db()
+    o = next(o for o in db.orders.values() if o.status == "pending")
+    return o.order_id, db.users[o.user_id].email
+
+
+def use_model(order, *after):
+    """The fake model logs the customer in, asks to cancel the order, then says `after`."""
+    order_id, email = order
+    fake = FakeClient(
+        tool_call("c1", "find_user_id_by_email", {"email": email}),
+        tool_call("c2", "cancel_pending_order", {
+                  "order_id": order_id, "reason": "no longer needed"}),
+        *after,
+    )
+    app.dependency_overrides[get_client] = lambda: fake
+
+
+def test_chat_pauses_for_approval(api, order):
+    use_model(order)
+    r = api.post("/chat", json={"message": "Cancel my order"})
+    assert r.status_code == 200
+    assert r.json()["approval"]["id"] == "c2"
+
+
+def test_approve_applies_and_replies(api, order):
+    use_model(order, text("Cancelled."))
+    cid = api.post(
+        "/chat", json={"message": "Cancel my order"}).json()["conversation_id"]
+    r = api.post("/approvals/c2", json={"approved": True})
+    assert r.json()["reply"] == "Cancelled."
+    assert CONVERSATIONS[cid].db.orders[order[0]].status == "cancelled"
+
+
+def test_second_decision_is_conflict(api, order):
+    use_model(order, text("Cancelled."))
+    api.post("/chat", json={"message": "Cancel my order"})
+    api.post("/approvals/c2", json={"approved": True})
+    r = api.post("/approvals/c2", json={"approved": True})
+    assert r.status_code == 409
+
+
+def test_chat_while_pending_is_conflict(api, order):
+    use_model(order)
+    cid = api.post(
+        "/chat", json={"message": "Cancel my order"}).json()["conversation_id"]
+    r = api.post("/chat", json={"conversation_id": cid, "message": "hello?"})
+    assert r.status_code == 409
+
+
+def test_unknown_approval_is_not_found(api):
+    r = api.post("/approvals/nope", json={"approved": True})
+    assert r.status_code == 404

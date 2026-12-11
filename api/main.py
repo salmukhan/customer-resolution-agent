@@ -1,0 +1,100 @@
+import uuid
+from dataclasses import dataclass, field
+from functools import cache
+
+from fastapi import Depends, FastAPI, HTTPException
+from openai import OpenAI
+from pydantic import BaseModel
+
+from agent.approval import ApprovalRequest, DeferredApprover
+from agent.gate import Session
+from agent.loop import agent_turn, resume
+from retail.db import load_db
+from retail.models import RetailDB
+
+app = FastAPI(title="Customer Resolution Agent")
+
+
+@cache
+def get_client() -> OpenAI:
+    return OpenAI()
+
+
+@cache
+def base_db() -> RetailDB:
+    return load_db()
+
+
+@dataclass
+class Conversation:
+    db: RetailDB
+    session: Session = field(default_factory=Session)
+    messages: list[dict] = field(default_factory=list)
+    usage: dict = field(default_factory=lambda: {"input": 0, "output": 0})
+
+
+CONVERSATIONS: dict[str, Conversation] = {}
+APPROVALS: dict[str, str] = {}
+
+
+class ChatIn(BaseModel):
+    conversation_id: str | None = None
+    message: str
+
+
+class DecisionIn(BaseModel):
+    approved: bool
+
+
+class ApprovalOut(BaseModel):
+    id: str
+    tool: str
+    args: dict
+    preview: str
+
+
+class ChatOut(BaseModel):
+    conversation_id: str
+    reply: str | None = None
+    approval: ApprovalOut | None = None
+
+
+def to_out(cid: str, conv: Conversation, out: str | ApprovalRequest) -> ChatOut:
+    if isinstance(out, ApprovalRequest):
+        approval_id = conv.session.pending.call_id
+        APPROVALS[approval_id] = cid
+        return ChatOut(conversation_id=cid, approval=ApprovalOut(
+            id=approval_id, tool=out.tool, args=out.args, preview=out.preview))
+    return ChatOut(conversation_id=cid, reply=out)
+
+
+@app.post("/chat")
+def chat(body: ChatIn, client: OpenAI = Depends(get_client)) -> ChatOut:
+    if body.conversation_id is None:
+        cid = str(uuid.uuid4())
+        conv = CONVERSATIONS[cid] = Conversation(
+            db=base_db().model_copy(deep=True))
+    else:
+        cid = body.conversation_id
+        conv = CONVERSATIONS.get(cid)
+        if conv is None:
+            raise HTTPException(404, "Conversation not found")
+        if conv.session.pending is not None:
+            raise HTTPException(409, "Approval pending: decide it first")
+    conv.messages.append({"role": "user", "content": body.message})
+    out = agent_turn(client, conv.messages, conv.db,
+                     conv.usage, conv.session, DeferredApprover())
+    return to_out(cid, conv, out)
+
+
+@app.post("/approvals/{approval_id}")
+def decide(approval_id: str, body: DecisionIn, client: OpenAI = Depends(get_client)) -> ChatOut:
+    if approval_id not in APPROVALS:
+        raise HTTPException(404, "Approval not found")
+    cid = APPROVALS[approval_id]
+    conv = CONVERSATIONS[cid]
+    if conv.session.pending is None or conv.session.pending.call_id != approval_id:
+        raise HTTPException(409, "Already decided")
+    out = resume(client, conv.messages, conv.db, conv.usage, conv.session, body.approved,
+                 DeferredApprover())
+    return to_out(cid, conv, out)

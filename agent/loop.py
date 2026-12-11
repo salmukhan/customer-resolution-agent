@@ -8,6 +8,7 @@ from agent.tool_schemas import AGENT_TOOL_SCHEMAS, REASON_FIELD
 from agent.tools import AGENT_TOOLS
 from agent.prompt import SYSTEM_PROMPT
 from agent.gate import AUTH_TOOLS, AccessDenied, Session, check_access
+from agent.approval import run_write, Approver, WRITE_TOOLS
 
 MODEL = "gpt-4.1-mini"
 MAX_STEPS = 10
@@ -20,7 +21,7 @@ def to_text(result) -> str:
 
 
 def agent_turn(client: OpenAI, messages: list[dict], db: RetailDB, usage: dict,
-               session: Session) -> str:
+               session: Session, approver: Approver) -> str:
     """Call tools until the model replies with text. Appends every message to `messages`."""
     for _ in range(MAX_STEPS):
         resp = client.chat.completions.create(
@@ -52,7 +53,8 @@ def agent_turn(client: OpenAI, messages: list[dict], db: RetailDB, usage: dict,
                 args = json.loads(call.function.arguments)
                 args.pop(REASON_FIELD, None)
                 check_access(session, args, db)
-                raw = AGENT_TOOLS[name](db, **args)
+                raw = (run_write(name, args, db, approver) if name in WRITE_TOOLS
+                       else AGENT_TOOLS[name](db, **args))
                 if name in AUTH_TOOLS:
                     session.authenticate(raw)
                 result = to_text(raw)

@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 
 from api.main import APPROVALS, CONVERSATIONS, HANDOFFS, app, base_db, get_client
 from tests.fakes import FakeClient, text, tool_call
+from api.auth import require_api_token
 
 
 @pytest.fixture
@@ -10,6 +11,7 @@ def api():
     CONVERSATIONS.clear()
     APPROVALS.clear()
     app.dependency_overrides[get_client] = lambda: FakeClient()
+    app.dependency_overrides[require_api_token] = lambda: None
     yield TestClient(app)
     app.dependency_overrides.clear()
     HANDOFFS.clear()

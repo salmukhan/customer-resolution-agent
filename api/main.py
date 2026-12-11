@@ -2,7 +2,8 @@ import uuid
 from dataclasses import dataclass, field
 from functools import cache
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, APIRouter
+from api.auth import require_api_token
 from openai import OpenAI
 from pydantic import BaseModel
 
@@ -14,6 +15,10 @@ from retail.models import RetailDB
 from agent.handoff import Handoff
 
 app = FastAPI(title="Customer Resolution Agent")
+
+MAX_TURNS = 20
+
+protected = APIRouter(dependencies=[Depends(require_api_token)])
 
 
 @cache
@@ -32,6 +37,7 @@ class Conversation:
     session: Session = field(default_factory=Session)
     messages: list[dict] = field(default_factory=list)
     usage: dict = field(default_factory=lambda: {"input": 0, "output": 0})
+    turns: int = 0
 
 
 CONVERSATIONS: dict[str, Conversation] = {}
@@ -72,7 +78,18 @@ def to_out(cid: str, conv: Conversation, out: str | ApprovalRequest) -> ChatOut:
     return ChatOut(conversation_id=cid, reply=out)
 
 
-@app.post("/chat")
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+def ensure_turns_left(conv) -> None:
+    if conv.turns >= MAX_TURNS:
+        raise HTTPException(
+            429, "Conversation limit reached. Start a new conversation.")
+
+
+@protected.post("/chat")
 def chat(body: ChatIn, client: OpenAI = Depends(get_client)) -> ChatOut:
     if body.conversation_id is None:
         cid = str(uuid.uuid4())
@@ -87,13 +104,15 @@ def chat(body: ChatIn, client: OpenAI = Depends(get_client)) -> ChatOut:
             raise HTTPException(409, "Approval pending: decide it first")
         if conv.session.handoff is not None:
             raise HTTPException(409, "Handed off to a human agent")
+    ensure_turns_left(conv)
+    conv.turns += 1
     conv.messages.append({"role": "user", "content": body.message})
     out = agent_turn(client, conv.messages, conv.db,
                      conv.usage, conv.session, DeferredApprover())
     return to_out(cid, conv, out)
 
 
-@app.post("/approvals/{approval_id}")
+@protected.post("/approvals/{approval_id}")
 def decide(approval_id: str, body: DecisionIn, client: OpenAI = Depends(get_client)) -> ChatOut:
     if approval_id not in APPROVALS:
         raise HTTPException(404, "Approval not found")
@@ -106,6 +125,9 @@ def decide(approval_id: str, body: DecisionIn, client: OpenAI = Depends(get_clie
     return to_out(cid, conv, out)
 
 
-@app.get("/handoffs")
+@protected.get("/handoffs")
 def handoffs() -> list[dict]:
     return [{"conversation_id": cid, **h.model_dump()} for cid, h in HANDOFFS.items()]
+
+
+app.include_router(protected)

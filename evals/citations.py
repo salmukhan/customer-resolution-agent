@@ -6,6 +6,8 @@ from pathlib import Path
 from openai import OpenAI
 
 from agent.loop import agent_turn
+from agent.approval import AutoApprove
+from agent.gate import Session
 from retail.db import load_db
 
 QUESTIONS_PATH = Path(__file__).resolve(
@@ -37,7 +39,8 @@ def retrieved_titles(messages: list[dict]) -> set[str]:
 
 def check(client, db, question: dict) -> dict:
     messages = [{"role": "user", "content": question["question"]}]
-    reply = agent_turn(client, messages, db, {"input": 0, "output": 0})
+    reply = agent_turn(client, messages, db, {
+                       "input": 0, "output": 0}, Session(), AutoApprove())
     retrieved = retrieved_titles(messages)
     cited = set(CITATION.findall(reply))
     return {

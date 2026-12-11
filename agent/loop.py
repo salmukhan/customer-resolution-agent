@@ -7,6 +7,7 @@ from retail.models import RetailDB
 from agent.tool_schemas import AGENT_TOOL_SCHEMAS, REASON_FIELD
 from agent.tools import AGENT_TOOLS
 from agent.prompt import SYSTEM_PROMPT
+from agent.gate import AUTH_TOOLS, AccessDenied, Session, check_access
 
 MODEL = "gpt-4.1-mini"
 MAX_STEPS = 10
@@ -18,7 +19,8 @@ def to_text(result) -> str:
     return result.model_dump_json() if hasattr(result, "model_dump_json") else str(result)
 
 
-def agent_turn(client: OpenAI, messages: list[dict], db: RetailDB, usage: dict) -> str:
+def agent_turn(client: OpenAI, messages: list[dict], db: RetailDB, usage: dict,
+               session: Session) -> str:
     """Call tools until the model replies with text. Appends every message to `messages`."""
     for _ in range(MAX_STEPS):
         resp = client.chat.completions.create(
@@ -45,10 +47,17 @@ def agent_turn(client: OpenAI, messages: list[dict], db: RetailDB, usage: dict) 
             ],
         })
         for call in msg.tool_calls:
+            name = call.function.name
             try:
                 args = json.loads(call.function.arguments)
-                reason = args.pop(REASON_FIELD, "")
-                result = to_text(AGENT_TOOLS[call.function.name](db, **args))
+                args.pop(REASON_FIELD, None)
+                check_access(session, args, db)
+                raw = AGENT_TOOLS[name](db, **args)
+                if name in AUTH_TOOLS:
+                    session.authenticate(raw)
+                result = to_text(raw)
+            except AccessDenied as e:
+                result = f"Access denied: {e}"
             except Exception as e:
                 result = f"Error: {e}"
             messages.append(

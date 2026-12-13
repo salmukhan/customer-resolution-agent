@@ -1,6 +1,6 @@
 from functools import cache
 
-from openai import OpenAI
+from langfuse.openai import OpenAI
 from pydantic import BaseModel
 
 from rag.search import search_hybrid
@@ -34,7 +34,8 @@ def rerank(conn, q: str, titles: list[str], k: int = 5) -> list[str]:
         instructions=INSTRUCTIONS,
         input=f"Question: {q}\n\nCandidates:\n{candidates}",
         text_format=Ranking,
-        temperature=0
+        temperature=0,
+        name="rerank-documents",
     )
     if response.output_parsed is None:
         return titles[:k]

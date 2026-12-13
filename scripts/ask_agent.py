@@ -1,6 +1,7 @@
 """Ask the agent one question and print every tool call it makes."""
 import sys
 
+from langfuse import get_client
 from openai import OpenAI
 
 from agent.loop import agent_turn
@@ -21,6 +22,7 @@ def main() -> None:
                 f"TOOL  {call['function']['name']}({call['function']['arguments']})")
     print(f"\nREPLY {reply}")
     print(f"USAGE {usage}")
+    get_client().flush()
 
 
 if __name__ == "__main__":

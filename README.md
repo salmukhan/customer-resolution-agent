@@ -270,7 +270,7 @@ Custom evals based on τ-bench (retail), 20 train tasks, writes approved by `Aut
  
 ## Run
  
-Requires Python 3.14, uv, Docker. Put `OPENAI_API_KEY` and `DATABASE_URL=postgresql://postgres:postgres@localhost:5432/app` in `.env`.
+Requires Python 3.14, uv, Docker. Put `OPENAI_API_KEY` and `DATABASE_URL=postgresql://postgres:postgres@localhost:5432/app` in `.env`. For tracing, also add `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL` (optionally `LANGFUSE_TRACING_ENVIRONMENT`, e.g. `production`); without them tracing is off and everything else works.
  
 ```bash
 docker compose up -d db

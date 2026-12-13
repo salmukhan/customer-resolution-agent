@@ -1,6 +1,6 @@
 from functools import cache
 
-from openai import OpenAI
+from langfuse.openai import OpenAI
 
 EMBED_MODEL = "text-embedding-3-small"
 EMBED_DIM = 1536
@@ -14,6 +14,7 @@ def _client() -> OpenAI:
 def embed(texts: list[str]) -> list[list[float]]:
     response = _client().embeddings.create(
         model=EMBED_MODEL,
-        input=texts
+        input=texts,
+        name="embed-texts",
     )
     return [d.embedding for d in response.data]

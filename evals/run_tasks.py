@@ -1,9 +1,11 @@
 import statistics
 import sys
 import time
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 
+from langfuse import get_client, propagate_attributes
 from openai import OpenAI
 
 from agent.loop import MODEL, agent_turn
@@ -54,21 +56,23 @@ def run_task(client, base, task):
     usage = {"input": 0, "output": 0}
     latencies = []
     agent_msg = GREETING
-    for _ in range(MAX_TURNS):
-        customer = sim.respond(agent_msg)
-        if VERBOSE:
-            print(f"CUSTOMER: {customer}")
-        if is_done(customer):
-            break
-        messages.append({"role": "user", "content": customer})
-        t0 = time.perf_counter()
-        agent_msg = agent_turn(client, messages, db,
-                               usage, session, AutoApprove())
-        latencies.append(time.perf_counter() - t0)
-        if VERBOSE:
-            print(f"  AGENT: {agent_msg}")
-        if session.handoff is not None:
-            break
+    with propagate_attributes(session_id=f"eval-task-{task['id']}-{uuid.uuid4().hex[:8]}",
+                              environment="eval", metadata={"task_id": str(task["id"])}):
+        for _ in range(MAX_TURNS):
+            customer = sim.respond(agent_msg)
+            if VERBOSE:
+                print(f"CUSTOMER: {customer}")
+            if is_done(customer):
+                break
+            messages.append({"role": "user", "content": customer})
+            t0 = time.perf_counter()
+            agent_msg = agent_turn(client, messages, db,
+                                   usage, session, AutoApprove())
+            latencies.append(time.perf_counter() - t0)
+            if VERBOSE:
+                print(f"  AGENT: {agent_msg}")
+            if session.handoff is not None:
+                break
     gold = gold_db(base, task)
     success = db_hash(db) == db_hash(gold)
     if not success and VERBOSE:
@@ -117,6 +121,7 @@ def task_metrics(n_tasks: int = N_TASKS) -> dict:
     save_summary(run_dir, {"model": MODEL, "n_tasks": n_tasks,
                  **summary, "failed_ids": failed_ids})
     print(f"traces: {run_dir}")
+    get_client().flush()
     return summary
 
 

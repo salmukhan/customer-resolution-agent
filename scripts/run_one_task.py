@@ -1,6 +1,7 @@
 """Run one train task (agent vs customer simulator) and print the full transcript."""
 import sys
 
+from langfuse import get_client
 from openai import OpenAI
 
 from evals.run_tasks import run_task
@@ -18,6 +19,7 @@ def main() -> None:
     print_transcript(messages)
     print(
         f"\nSUCCESS {success} | agent turns {len(latencies)} | usage {usage}")
+    get_client().flush()
 
 
 if __name__ == "__main__":

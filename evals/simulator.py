@@ -1,6 +1,6 @@
 import json
 
-from openai import OpenAI
+from langfuse.openai import OpenAI
 
 STOP = "###STOP###"
 
@@ -34,7 +34,8 @@ class CustomerSimulator:
         })
         response = self.client.chat.completions.create(
             model=self.model,
-            messages=self.messages
+            messages=self.messages,
+            name="simulate-customer-reply",
         )
         content = response.choices[0].message.content
         self.messages.append({

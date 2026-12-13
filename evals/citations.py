@@ -3,6 +3,7 @@ import json
 import re
 from pathlib import Path
 
+from langfuse import get_client
 from openai import OpenAI
 
 from agent.loop import agent_turn
@@ -71,6 +72,7 @@ def main() -> None:
     for q, r in zip(questions, results, strict=True):
         if not r["cited"]:
             print(f"\nQ: {q['question']}\nA: {r['reply'][:300]}")
+    get_client().flush()
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 import os
 
 import psycopg
+from langfuse import get_client, observe
 from pgvector import Vector
 from pgvector.psycopg import register_vector
 
@@ -61,7 +62,10 @@ def rrf(rankings: list[list[str]], k: int = 60) -> list[str]:
     return sorted(scores, key=scores.get, reverse=True)
 
 
+@observe(name="retrieve-help-articles", as_type="retriever", capture_input=False)
 def search_hybrid(conn, q: str, k: int = 5) -> list[str]:
+    get_client().update_current_span(
+        input=q, metadata={"k": k, "method": "rrf: vector (para chunks) + full-text"})
     search_vectors_top = search_vector(conn, q, 20, strategy="para")
     search_fulltext_top = search_fulltext(conn, q, 20)
     return rrf([search_vectors_top, search_fulltext_top])[:k]

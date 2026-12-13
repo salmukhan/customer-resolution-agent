@@ -4,7 +4,9 @@ from functools import cache
 
 from fastapi import Depends, FastAPI, HTTPException, APIRouter
 from api.auth import require_api_token
-from openai import OpenAI
+from langfuse import propagate_attributes
+from langfuse.openai import OpenAI
+from api.tracing import lifespan
 from pydantic import BaseModel
 
 from agent.approval import ApprovalRequest, DeferredApprover
@@ -14,7 +16,8 @@ from retail.db import load_db
 from retail.models import RetailDB
 from agent.handoff import Handoff
 
-app = FastAPI(title="Customer Resolution Agent")
+app = FastAPI(title="Customer Resolution Agent", lifespan=lifespan,
+              telemetry={"tracing": False, "operation_spans": False})
 
 MAX_TURNS = 20
 
@@ -109,8 +112,9 @@ def chat(body: ChatIn, client: OpenAI = Depends(get_client)) -> ChatOut:
     ensure_turns_left(conv)
     conv.turns += 1
     conv.messages.append({"role": "user", "content": body.message})
-    out = agent_turn(client, conv.messages, conv.db,
-                     conv.usage, conv.session, DeferredApprover())
+    with propagate_attributes(session_id=cid, user_id=conv.session.user_id):
+        out = agent_turn(client, conv.messages, conv.db,
+                         conv.usage, conv.session, DeferredApprover())
     return to_out(cid, conv, out)
 
 
@@ -122,8 +126,9 @@ def decide(approval_id: str, body: DecisionIn, client: OpenAI = Depends(get_clie
     conv = CONVERSATIONS[cid]
     if conv.session.pending is None or conv.session.pending.call_id != approval_id:
         raise HTTPException(409, "Already decided")
-    out = resume(client, conv.messages, conv.db, conv.usage, conv.session, body.approved,
-                 DeferredApprover())
+    with propagate_attributes(session_id=cid, user_id=conv.session.user_id):
+        out = resume(client, conv.messages, conv.db, conv.usage,
+                     conv.session, body.approved, DeferredApprover())
     return to_out(cid, conv, out)
 
 

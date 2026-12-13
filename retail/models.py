@@ -137,43 +137,6 @@ OrderStatus = Literal[
 CancelReason = Literal["no longer needed", "ordered by mistake"]
 
 
-class BaseOrder(BaseModel):
-    """Represents an order with its items, status, fulfillment and payment details"""
-
-    order_id: str = Field(description="Unique identifier for the order")
-    user_id: str = Field(description="Unique identifier for the user")
-    address: UserAddress = Field(description="Address of the user")
-    items: List[OrderItem] = Field(description="Items in the order")
-    status: OrderStatus = Field(description="Status of the order")
-    fulfillments: List[OrderFullfilment] = Field(
-        description="Fulfillments of the order"
-    )
-    payment_history: List[OrderPayment] = Field(
-        description="Payments of the order")
-    cancel_reason: Optional[CancelReason] = Field(
-        description="Reason for cancelling the order. Can'no longer needed' or 'ordered by mistake'",
-        default=None,
-    )
-    exchange_items: Optional[List[str]] = Field(
-        description="Items to be exchanged", default=None
-    )
-    exchange_new_items: Optional[List[str]] = Field(
-        description="Items exchanged for", default=None
-    )
-    exchange_payment_method_id: Optional[str] = Field(
-        description="Payment method ID for the exchange", default=None
-    )
-    exchange_price_difference: Optional[float] = Field(
-        description="Price difference for the exchange", default=None
-    )
-    return_items: Optional[List[str]] = Field(
-        description="Items to be returned", default=None
-    )
-    return_payment_method_id: Optional[str] = Field(
-        description="Payment method ID for the return", default=None
-    )
-
-
 class Order(BaseModel):
     """Represents an order with its items, status, fulfillment and payment details"""
 

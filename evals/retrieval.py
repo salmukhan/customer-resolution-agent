@@ -46,15 +46,6 @@ def evaluate(method: str, search: SearchFn, questions: list[dict], k: int = 5) -
     return Result(method, recall_1, recall_5, mrr, p50_ms, misses)
 
 
-def print_broken_at_1(conn, questions) -> None:
-    for item in questions:
-        q, gold = item["question"], item["gold_title"]
-        vec = search_vector(conn, q, 5, strategy="para")
-        hyb = search_hybrid_rerank(conn, q, 5)
-        if vec[0] == gold and hyb[0] != gold:
-            print(q, gold, hyb[:3], search_fulltext(conn, q, 5)[:3])
-
-
 if __name__ == "__main__":
     questions = load_questions()
     with connect() as conn:

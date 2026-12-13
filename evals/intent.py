@@ -4,6 +4,8 @@ from enum import Enum
 from openai import OpenAI
 from pydantic import BaseModel
 
+from openai_client import openai_client
+
 SAMPLE = [json.loads(line) for line in open("data/bitext_sample.jsonl")]
 INTENTS = sorted({row["intent"] for row in SAMPLE})
 Intent = Enum("Intent", {name: name for name in INTENTS})
@@ -40,4 +42,4 @@ def intent_accuracy(client: OpenAI, rows: list[dict]) -> float:
 
 
 if __name__ == "__main__":
-    print(f"intent accuracy: {intent_accuracy(OpenAI(), SAMPLE):.2f}")
+    print(f"intent accuracy: {intent_accuracy(openai_client(), SAMPLE):.2f}")

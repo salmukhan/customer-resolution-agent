@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 from langfuse import get_client
-from openai import OpenAI
+from openai_client import openai_client
 
 from agent.loop import agent_turn
 from agent.approval import AutoApprove
@@ -57,7 +57,7 @@ CHECKS = ["searched", "cited", "valid", "gold_cited"]
 
 
 def main() -> None:
-    client, db = OpenAI(), load_db()
+    client, db = openai_client(), load_db()
     lines = QUESTIONS_PATH.read_text().splitlines()[:N_QUESTIONS]
     questions = [json.loads(line) for line in lines]
     results = [check(client, db, q) for q in questions]

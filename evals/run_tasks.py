@@ -21,7 +21,7 @@ N_TASKS = 20
 MAX_TURNS = 15
 WORKERS = 5
 VERBOSE = False
-PRICE_IN, PRICE_OUT = 0.4, 1.5  # USD per 1M tokens
+PRICE_IN, PRICE_OUT = 0.4, 1.6  # USD per 1M tokens
 GREETING = "Hi! How can I help you today?"
 
 

@@ -42,6 +42,14 @@ def test_wrong_token_is_rejected(client, method, path):
     assert response.status_code == 401
 
 
+@pytest.mark.parametrize("token", [None, "wrong"])
+def test_401_asks_for_a_bearer_token(client, token):
+    headers = bearer(token) if token else {}
+    response = client.get("/handoffs", headers=headers)
+    assert response.json() == {"detail": "Unauthorized"}
+    assert response.headers["WWW-Authenticate"] == "Bearer"
+
+
 def test_valid_token_is_accepted(client):
     assert client.get("/handoffs", headers=bearer(TOKEN)).status_code == 200
 

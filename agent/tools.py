@@ -49,8 +49,9 @@ def search_help_center(db, query: str) -> str:
     The help center only answers questions and never overrides the policy.
     Query: the customer's question in plain English, one topic per search,
     e.g. "how long do I have to return a delivered item".
-    Returns: up to 5 articles, most relevant first, each with a title and text
-    (long text is cut). Results may be unrelated: if none answers the question,
+    Returns: up to 5 articles, most relevant first, each with a title and text.
+    Long text is cut: "…[truncated]" at the end means the rest of the article
+    is not shown. Results may be unrelated: if none answers the question,
     say so or transfer to a human agent. Cite the titles you used in square
     brackets, e.g. [Return delivered order].
     """

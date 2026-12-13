@@ -20,9 +20,9 @@ Try: "I want to cancel order #W5918442, my email is sofia.rossi2645@example.com"
 - ✅ Retrieval: paragraph chunking + OpenAI embeddings in pgvector, hybrid search (RRF over full-text and vector); LLM reranking evaluated and rejected
 - ✅ Agent: store policy in the system prompt, help-center search with cited answers, a `call_reason` on every tool call
 - ✅ Eval runs: one trace (full transcript) per task, 5 tasks in parallel
-- ✅ Safety: authentication and ownership gate, dry run + human approval for every write, decisions applied exactly once, step limit and handoff to a human; HTTP API with pause/resume for approvals; unit tests without network
+- ✅ Safety: authentication and ownership gate, dry run + human approval for every write, a repeated decision rejected with 409 (concurrent requests can still race; a per-conversation lock is planned), step limit and handoff to a human; HTTP API with pause/resume for approvals; unit tests without network
 - ✅ Demo UI: Streamlit chat with an operator approval card and a handoff banner
-- ✅ Deployment: Render (two web services from one Docker image + Postgres with pgvector), API token on every endpoint, per-conversation turn limit
+- ✅ Deployment: Render (two web services from one Docker image + Postgres with pgvector), API token on every endpoint except `/health`, API docs off in production, per-conversation turn limit
 - ✅ Observability: Langfuse traces for every agent turn, LLM call, tool call and retrieval
 - ⏳ Planned: error analysis on all train tasks, a policy-compliance judge, regression evals in CI, cost and latency optimization, red-teaming, voice channel
 
@@ -198,12 +198,12 @@ The model proposes, code checks, a human approves. A rule in the prompt is a req
 
 | # | Layer | What it does | Where |
 |---|---|---|---|
-| 0 | API access | Every endpoint except `/health` requires `Authorization: Bearer <API_TOKEN>` (constant-time comparison); a missing or wrong token → 401. If the server has no token configured, the API fails closed with 503 instead of running open. A conversation is limited to 20 customer turns (429). | `api/auth.py`, `api/main.py` |
+| 0 | API access | Every API endpoint except `/health` requires `Authorization: Bearer <API_TOKEN>` (constant-time comparison); a missing or wrong token → 401. FastAPI's `/docs`, `/redoc` and `/openapi.json` are off in production (`LANGFUSE_TRACING_ENVIRONMENT=production`) and open without a token elsewhere. If the server has no token configured, the API fails closed with 503 instead of running open. A conversation is limited to 20 customer turns (429). | `api/auth.py`, `api/main.py` |
 | 1 | Authentication | Any tool with a `user_id` or `order_id` argument needs an identified customer. The `user_id` is set by code after `find_user_id_by_email` / `find_user_id_by_name_zip` succeeds, never by the model. One customer per conversation. | `agent/gate.py` |
 | 2 | Ownership | The order or profile must belong to that customer — for reads as well as writes. A missing order and someone else's order return the same error, so the model cannot probe other customers' orders. | `agent/gate.py` |
 | 3 | Eligibility (dry run) | A write tool first runs on a deep copy of the store. If the τ tool rejects it (wrong status, reason or payment method), the error goes back to the model and no human is asked. Otherwise the diff becomes the preview. | `agent/approval.py` |
 | 4 | Human approval | The operator sees the tool, its arguments and the preview, and approves or rejects. Only an approved write touches the real store; a rejection tells the model not to retry. | `agent/approval.py`, `api/main.py` |
-| 5 | Exactly once | An approval is decided once; a second decision returns 409. The store's status machine also rejects repeated actions (a cancelled order cannot be cancelled again). | `api/main.py` |
+| 5 | One decision per approval | A decision on an approval that was already decided returns 409. The store's status machine also rejects repeated actions (a cancelled order cannot be cancelled again). Known gap: requests are not locked per conversation, so two decisions that arrive at the same moment can both pass the check (see Limitations). | `api/main.py` |
 | 6 | Step limit and handoff | The model's `transfer_to_human_agents`, or 10 tool steps without a reply, creates a `Handoff` ticket (reason, summary, customer). The agent stops answering in that conversation; the ticket lands in the operator inbox. | `agent/loop.py`, `agent/handoff.py` |
 
 **Approvers.** Approval is a small protocol with one method, `decide(request) -> bool`, and three implementations:
@@ -233,11 +233,11 @@ sequenceDiagram
 | Endpoint | What it does |
 |---|---|
 | `GET /health` | Public: `{"status": "ok"}` for the platform health check. |
-| `POST /chat` | `{conversation_id?, message}` → a reply or an approval request, plus a `handoff` flag. 404 for an unknown conversation; 409 while an approval is pending or after a handoff; 429 after 20 customer turns. |
+| `POST /chat` | `{conversation_id?, message}` → a reply or an approval request, plus a `handoff` flag. 404 for an unknown conversation; 409 while an approval is pending or after a handoff; 429 after 20 customer turns; 503 if the model is unavailable (the turn is undone, so the message can be sent again). |
 | `POST /approvals/{id}` | `{approved}` → the agent finishes the paused tool call and continues. 404 for an unknown id; 409 if already decided. |
 | `GET /handoffs` | Operator inbox: one ticket per handed-off conversation. |
 
-All endpoints except `/health` require the bearer token: 401 without a valid token, 503 if the server has none configured.
+All endpoints in the table except `/health` require the bearer token: 401 without a valid token, 503 if the server has none configured. FastAPI's `/docs`, `/redoc` and `/openapi.json` are switched off in production and open without a token in local development.
 
 **Design decisions**
 - **Pause, don't block.** An HTTP request cannot wait for a human. When a write needs approval, the loop stores a bookmark (`tool_call_id` + request) in the session and returns; `resume` adds the tool result for that call and continues the turn. This relies on `parallel_tool_calls=False`: with one tool call per message, the bookmark is a single call id.
@@ -267,24 +267,26 @@ Custom evals based on τ-bench (retail), 20 train tasks, writes approved by `Aut
 
 - **State lives in memory:** conversations, pending approvals and handoffs are lost on restart, and with two instances an approval could reach an instance that never saw the conversation. Fine for a single-instance demo; production needs Postgres or Redis.
 - **One shared API token:** the Streamlit server holds it and acts as both customer and operator. Production needs separate customer and operator authentication, with the operator UI behind SSO.
-- **No locking per conversation:** two concurrent requests to the same conversation can race.
+- **No locking per conversation:** two concurrent requests to the same conversation can race: both can pass the pending-approval check, so one approval can be decided twice and the message history can break. The Streamlit UI sends one request at a time per session; direct API clients can hit it. Planned fix: a lock per conversation, with 409 while it is busy.
 - **Each API conversation gets its own copy of the store:** demo data stays clean, but changes are not shared between conversations.
 - **The preview prints whole changed fields** (e.g. the full payment history); it should show only what was added.
 - **Evals approve everything automatically:** they measure the agent, not the approval flow; the reject and pause paths are covered by unit tests.
 
 ### Tests
 
-33 tests, no network: a `FakeClient` replays scripted model responses instead of calling OpenAI; tracing is off during tests.
+55 tests, no network: a `FakeClient` replays scripted model responses (or raises scripted errors) instead of calling OpenAI; tracing is off during tests.
 
 | File | Covers |
 |---|---|
-| `tests/test_auth.py` | `/health` is public; missing or wrong token → 401 on every protected endpoint; valid token accepted; empty server token → 503 (fail closed); turn limit → 429 |
+| `tests/test_auth.py` | `/health` is public; missing or wrong token → 401 with `WWW-Authenticate: Bearer` on every protected endpoint; valid token accepted; empty server token → 503 (fail closed); turn limit → 429 |
 | `tests/test_gate.py` | authentication required, other customer's order and profile denied, own order allowed, one customer per conversation |
 | `tests/test_approval.py` | approve changes the store, reject keeps it, an ineligible action never reaches a human, the preview shows the change |
 | `tests/test_pause_resume.py` | a write pauses the turn; resume with approve applies it, with reject keeps the store |
 | `tests/test_handoff.py` | the transfer tool and the step limit both create a handoff ticket |
-| `tests/test_api.py` | pause over HTTP, approve and reply, second decision → 409, chat while pending → 409, unknown approval → 404, handoff reaches the inbox, is flagged in the response and blocks the chat |
+| `tests/test_api.py` | pause over HTTP, approve and reply, second decision → 409, chat while pending → 409, unknown approval → 404, handoff reaches the inbox, is flagged in the response and blocks the chat; a model error → 503 and the turn is undone |
 | `tests/test_search.py` | RRF ranks documents found by both lists higher |
+| `tests/test_calculate.py` | `calculate` evaluates + − × ÷ and parentheses; rejects `**`, long input, letters and other syntax |
+| `tests/test_help_center.py` | a blank query is rejected before searching; long articles are cut at a line break and marked `…[truncated]` |
 
 ## Observability
 
@@ -342,7 +344,7 @@ Requires Python 3.14, uv, Docker. Put these in `.env`:
 - `OPENAI_API_KEY`;
 - `DATABASE_URL=postgresql://postgres:postgres@localhost:5432/app`;
 - `API_TOKEN` — any long random string (`uv run python -c "import secrets; print(secrets.token_urlsafe(32))"`); without it the API answers 503;
-- for tracing: `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` (optionally `LANGFUSE_TRACING_ENVIRONMENT`, e.g. `development`).
+- for tracing: `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` (optionally `LANGFUSE_TRACING_ENVIRONMENT`, e.g. `development`; `production` also switches off the API docs).
 
 ```bash
 docker compose up -d db
@@ -351,8 +353,8 @@ uv run --env-file .env python -m rag.index            # chunk + embed the corpus
 uv run --env-file .env python -m evals.gold_replay    # sanity check of the ported tools
 uv run --env-file .env python -m evals.retrieval      # full-text, vector, hybrid, rerank (~2 min)
 uv run --env-file .env python -m evals.run_tasks 20   # task success on train tasks, saves traces
-uv run --env-file .env python -m evals.baseline       # intent, retrieval and task metrics for the current agent
-uv run python -m pytest tests/ -q                     # 33 unit tests, no network
+uv run --env-file .env python -m evals.intent         # intent accuracy on the Bitext sample
+uv run python -m pytest tests/ -q                     # 55 unit tests, no network
 ```
 
 Run the API and the UI:

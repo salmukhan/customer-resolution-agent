@@ -6,6 +6,8 @@ import psycopg
 from openai import OpenAI
 from pydantic import BaseModel
 
+from openai_client import openai_client
+
 
 class Questions(BaseModel):
     questions: list[str]
@@ -31,7 +33,7 @@ def ask(client: OpenAI, title: str, body: str, n: int) -> list[str]:
 
 if __name__ == "__main__":
     random.seed(42)
-    client = OpenAI()
+    client = openai_client()
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
         policy = conn.execute(
             "SELECT title, body FROM documents WHERE kind = 'policy'").fetchall()

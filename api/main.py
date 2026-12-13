@@ -23,13 +23,14 @@ from retail.models import RetailDB
 logger = logging.getLogger(__name__)
 
 IS_PRODUCTION = os.environ.get("LANGFUSE_TRACING_ENVIRONMENT") == "production"
-NO_DOCS = {"docs_url": None, "redoc_url": None, "openapi_url": None}
 
 app = FastAPI(
     title="Customer Resolution Agent",
     lifespan=lifespan,
     telemetry={"tracing": False, "operation_spans": False},
-    **(NO_DOCS if IS_PRODUCTION else {}),
+    docs_url=None if IS_PRODUCTION else "/docs",
+    redoc_url=None if IS_PRODUCTION else "/redoc",
+    openapi_url=None if IS_PRODUCTION else "/openapi.json",
 )
 
 MAX_TURNS = 20

@@ -1,0 +1,50 @@
+services:
+  - type: web
+    name: customer-resolution-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerCommand: ./scripts/start_api.sh
+    healthCheckPath: /health
+    envVars:
+      - key: API_TOKEN
+        generateValue: true
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: customer-resolution-db
+          property: connectionString
+      - key: LANGFUSE_PUBLIC_KEY
+        sync: false
+      - key: LANGFUSE_SECRET_KEY
+        sync: false
+      - key: LANGFUSE_BASE_URL
+        value: https://cloud.langfuse.com
+      - key: LANGFUSE_TRACING_ENVIRONMENT
+        value: production
+
+  - type: web
+    name: customer-resolution-ui
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerCommand: ./scripts/start_ui.sh
+    envVars:
+      - key: API_URL
+        sync: false
+      - key: API_TOKEN
+        fromService:
+          type: web
+          name: customer-resolution-api
+          envVarKey: API_TOKEN
+
+databases:
+  - name: customer-resolution-db
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "18"
+    databaseName: app
+    user: app

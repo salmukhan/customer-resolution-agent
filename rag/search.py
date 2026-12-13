@@ -6,6 +6,7 @@ from langfuse import get_client, observe
 from pgvector import Vector
 from pgvector.psycopg import register_vector
 
+from rag.chunking import Strategy
 from rag.embeddings import embed
 
 CANDIDATES = 20
@@ -26,7 +27,7 @@ def connect() -> psycopg.Connection:
 
 
 def nearest_chunks(
-    conn, query: str, strategy: str, limit: int = CANDIDATES
+    conn, query: str, strategy: Strategy, limit: int = CANDIDATES
 ) -> list[tuple[str, float]]:
     qvec = embed([query])[0]
     return conn.execute(
@@ -41,7 +42,7 @@ def nearest_chunks(
     ).fetchall()
 
 
-def search_vector(conn, query: str, k: int = 5, strategy: str = "doc") -> list[str]:
+def search_vector(conn, query: str, k: int = 5, strategy: Strategy = "doc") -> list[str]:
     titles: list[str] = []
     for title, _ in nearest_chunks(conn, query, strategy):
         if title not in titles:

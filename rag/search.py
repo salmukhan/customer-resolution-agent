@@ -44,7 +44,7 @@ def nearest_chunks(
 
 def search_vector(conn, query: str, k: int = 5, strategy: Strategy = "doc") -> list[str]:
     titles: list[str] = []
-    for title, _ in nearest_chunks(conn, query, strategy):
+    for title, _ in nearest_chunks(conn, query, strategy, k * 4):
         if title not in titles:
             titles.append(title)
         if len(titles) >= k:

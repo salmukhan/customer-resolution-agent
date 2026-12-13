@@ -1,7 +1,9 @@
 import json
+import logging
 
 from langfuse import get_client, observe, propagate_attributes
 from langfuse.openai import OpenAI
+from openai import APIError
 
 from agent.approval import (
     ApprovalPending,
@@ -24,6 +26,13 @@ MODEL = "gpt-4.1-mini"
 MAX_STEPS = 10
 
 SYSTEM_MESSAGE = {"role": "system", "content": SYSTEM_PROMPT}
+
+FALLBACK_REPLY = (
+    "The operator's decision has been applied, but I can't write a detailed answer "
+    "right now. Please ask again in a moment."
+)
+
+logger = logging.getLogger(__name__)
 
 
 def to_text(result) -> str:
@@ -164,9 +173,17 @@ def resume(
                     AutoApprove() if approved else AutoReject(),
                 )
                 result = to_text(raw)
-            except ValueError as e:
+            except Exception as e:
                 result = f"Error: {e}"
                 span.update(level="ERROR", status_message=result)
             span.update(output=result)
     messages.append({"role": "tool", "tool_call_id": pending.call_id, "content": result})
-    return agent_turn(client, messages, db, usage, session, approver)
+    try:
+        return agent_turn(client, messages, db, usage, session, approver)
+    except APIError:
+        logger.exception("Model failed after an approved write")
+        langfuse.update_current_span(
+            level="WARNING", status_message="model unavailable after write"
+        )
+        messages.append({"role": "assistant", "content": FALLBACK_REPLY})
+        return FALLBACK_REPLY

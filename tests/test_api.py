@@ -81,9 +81,12 @@ def test_handoff_reaches_inbox_and_blocks_chat(api):
         text("Transferring you now."),
     )
     app.dependency_overrides[get_client] = lambda: fake
-    cid = api.post(
-        "/chat", json={"message": "human please"}).json()["conversation_id"]
 
+    r = api.post("/chat", json={"message": "human please"})
+    assert r.json()["handoff"] is True
+    cid = r.json()["conversation_id"]
     assert api.get("/handoffs").json()[0]["conversation_id"] == cid
-    assert api.post(
-        "/chat", json={"conversation_id": cid, "message": "hello?"}).status_code == 409
+
+    r = api.post(
+        "/chat", json={"conversation_id": cid, "message": "still there?"})
+    assert r.status_code == 409

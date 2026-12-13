@@ -65,17 +65,19 @@ class ChatOut(BaseModel):
     conversation_id: str
     reply: str | None = None
     approval: ApprovalOut | None = None
+    handoff: bool = False
 
 
 def to_out(cid: str, conv: Conversation, out: str | ApprovalRequest) -> ChatOut:
-    if conv.session.handoff is not None:
+    handed_off = conv.session.handoff is not None
+    if handed_off:
         HANDOFFS[cid] = conv.session.handoff
     if isinstance(out, ApprovalRequest):
         approval_id = conv.session.pending.call_id
         APPROVALS[approval_id] = cid
-        return ChatOut(conversation_id=cid, approval=ApprovalOut(
+        return ChatOut(conversation_id=cid, handoff=handed_off, approval=ApprovalOut(
             id=approval_id, tool=out.tool, args=out.args, preview=out.preview))
-    return ChatOut(conversation_id=cid, reply=out)
+    return ChatOut(conversation_id=cid, reply=out, handoff=handed_off)
 
 
 @app.get("/health")

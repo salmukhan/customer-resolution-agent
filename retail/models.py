@@ -12,8 +12,7 @@ class Variant(BaseModel):
     options: Dict[str, str] = Field(
         description="Dictionary of option names to values (e.g. {'color': 'blue', 'size': 'large'})"
     )
-    available: bool = Field(
-        description="Whether this variant is currently in stock")
+    available: bool = Field(description="Whether this variant is currently in stock")
     price: float = Field(description="Price of this variant")
 
 
@@ -22,9 +21,7 @@ class Product(BaseModel):
 
     name: str = Field(description="Name of the product")
     product_id: str = Field(description="Unique identifier for the product")
-    variants: Dict[str, Variant] = Field(
-        description="Dictionary of variants indexed by variant ID"
-    )
+    variants: Dict[str, Variant] = Field(description="Dictionary of variants indexed by variant ID")
 
 
 class UserName(BaseModel):
@@ -54,21 +51,16 @@ class CreditCard(PaymentMethodBase):
     source: Literal["credit_card"] = Field(
         description="Indicates this is a credit card payment method"
     )
-    brand: str = Field(
-        description="Credit card brand (e.g., visa, mastercard)")
+    brand: str = Field(description="Credit card brand (e.g., visa, mastercard)")
     last_four: str = Field(description="Last four digits of the credit card")
 
 
 class Paypal(PaymentMethodBase):
-    source: Literal["paypal"] = Field(
-        description="Indicates this is a paypal payment method"
-    )
+    source: Literal["paypal"] = Field(description="Indicates this is a paypal payment method")
 
 
 class GiftCard(PaymentMethodBase):
-    source: Literal["gift_card"] = Field(
-        description="Indicates this is a gift card payment method"
-    )
+    source: Literal["gift_card"] = Field(description="Indicates this is a gift card payment method")
     balance: float = Field(description="Gift card value amount")
     id: str = Field(description="Unique identifier for the gift card")
 
@@ -86,18 +78,14 @@ class User(BaseModel):
     payment_methods: Dict[str, PaymentMethod] = Field(
         description="Dictionary of payment methods indexed by payment method ID"
     )
-    orders: List[str] = Field(
-        description="List of order IDs associated with this user")
+    orders: List[str] = Field(description="List of order IDs associated with this user")
 
 
 class OrderFullfilment(BaseModel):
     """Represents the fulfillment details for items in an order"""
 
-    tracking_id: list[str] = Field(
-        description="List of tracking IDs for shipments")
-    item_ids: list[str] = Field(
-        description="List of item IDs included in this fulfillment"
-    )
+    tracking_id: list[str] = Field(description="List of tracking IDs for shipments")
+    item_ids: list[str] = Field(description="List of item IDs included in this fulfillment")
 
 
 class OrderItem(BaseModel):
@@ -107,8 +95,7 @@ class OrderItem(BaseModel):
     product_id: str = Field(description="ID of the product")
     item_id: str = Field(description="ID of the specific variant")
     price: float = Field(description="Price of the item at time of purchase")
-    options: Dict[str, str] = Field(
-        description="Options selected for this item")
+    options: Dict[str, str] = Field(description="Options selected for this item")
 
 
 OrderPaymentType = Literal["payment", "refund"]
@@ -145,30 +132,21 @@ class Order(BaseModel):
     address: UserAddress = Field(description="Address of the user")
     items: List[OrderItem] = Field(description="Items in the order")
     status: OrderStatus = Field(description="Status of the order")
-    fulfillments: List[OrderFullfilment] = Field(
-        description="Fulfillments of the order"
-    )
-    payment_history: List[OrderPayment] = Field(
-        description="Payments of the order")
+    fulfillments: List[OrderFullfilment] = Field(description="Fulfillments of the order")
+    payment_history: List[OrderPayment] = Field(description="Payments of the order")
     cancel_reason: Optional[CancelReason] = Field(
         description="Reason for cancelling the order. Should be 'no longer needed' or 'ordered by mistake'",
         default=None,
     )
-    exchange_items: Optional[List[str]] = Field(
-        description="Items to be exchanged", default=None
-    )
-    exchange_new_items: Optional[List[str]] = Field(
-        description="Items exchanged for", default=None
-    )
+    exchange_items: Optional[List[str]] = Field(description="Items to be exchanged", default=None)
+    exchange_new_items: Optional[List[str]] = Field(description="Items exchanged for", default=None)
     exchange_payment_method_id: Optional[str] = Field(
         description="Payment method ID for the exchange", default=None
     )
     exchange_price_difference: Optional[float] = Field(
         description="Price difference for the exchange", default=None
     )
-    return_items: Optional[List[str]] = Field(
-        description="Items to be returned", default=None
-    )
+    return_items: Optional[List[str]] = Field(description="Items to be returned", default=None)
     return_payment_method_id: Optional[str] = Field(
         description="Payment method ID for the return", default=None
     )
@@ -180,20 +158,14 @@ class RetailDB(BaseModel):
     products: Dict[str, Product] = Field(
         description="Dictionary of all products indexed by product ID"
     )
-    users: Dict[str, User] = Field(
-        description="Dictionary of all users indexed by user ID"
-    )
-    orders: Dict[str, Order] = Field(
-        description="Dictionary of all orders indexed by order ID"
-    )
+    users: Dict[str, User] = Field(description="Dictionary of all users indexed by user ID")
+    orders: Dict[str, Order] = Field(description="Dictionary of all orders indexed by order ID")
 
     def get_statistics(self) -> dict[str, Any]:
         num_products = len(self.products)
         num_users = len(self.users)
         num_orders = len(self.orders)
-        total_num_items = sum(
-            len(product.variants) for product in self.products.values()
-        )
+        total_num_items = sum(len(product.variants) for product in self.products.values())
         return {
             "num_products": num_products,
             "num_users": num_users,

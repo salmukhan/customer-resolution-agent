@@ -20,8 +20,7 @@ def usage():
 def test_transfer_tool_creates_handoff(db):
     session = Session(user_id="u1")
     client = FakeClient(
-        tool_call("c1", "transfer_to_human_agents", {
-                  "summary": "Wants refund to PayPal"}),
+        tool_call("c1", "transfer_to_human_agents", {"summary": "Wants refund to PayPal"}),
         text("YOU ARE BEING TRANSFERRED TO A HUMAN AGENT. PLEASE HOLD ON."),
     )
     agent_turn(client, [], db, usage(), session, AutoApprove())
@@ -31,11 +30,9 @@ def test_transfer_tool_creates_handoff(db):
 
 def test_step_limit_escalates(db):
     session = Session()
-    looping = [tool_call(f"c{i}", "list_all_product_types", {})
-               for i in range(MAX_STEPS)]
+    looping = [tool_call(f"c{i}", "list_all_product_types", {}) for i in range(MAX_STEPS)]
     messages = [{"role": "user", "content": "help me"}]
-    out = agent_turn(FakeClient(*looping), messages, db,
-                     usage(), session, AutoApprove())
+    out = agent_turn(FakeClient(*looping), messages, db, usage(), session, AutoApprove())
     assert out == STEP_LIMIT_REPLY
     assert session.handoff.reason == "step_limit"
     assert "help me" in session.handoff.summary

@@ -5,8 +5,8 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Callable
 
-from rag.search import connect, search_fulltext, search_vector, search_hybrid
 from rag.rerank import search_hybrid_rerank
+from rag.search import connect, search_fulltext, search_hybrid, search_vector
 
 SearchFn = Callable[[str, int], list[str]]
 
@@ -41,7 +41,7 @@ def evaluate(method: str, search: SearchFn, questions: list[dict], k: int = 5) -
             misses.append(f"{q['question']} | gold: {gold} | got: {titles}")
     recall_1 = len([r for r in ranks if r == 1]) / len(ranks)
     recall_5 = len([r for r in ranks if r is not None]) / len(ranks)
-    mrr = sum([1/r for r in ranks if r is not None]) / len(ranks)
+    mrr = sum([1 / r for r in ranks if r is not None]) / len(ranks)
     p50_ms = statistics.median(latencies) * 1000
     return Result(method, recall_1, recall_5, mrr, p50_ms, misses)
 
@@ -54,16 +54,16 @@ if __name__ == "__main__":
             "vector · doc": partial(search_vector, conn, strategy="doc"),
             "vector · para": partial(search_vector, conn, strategy="para"),
             "hybrid (RRF)": partial(search_hybrid, conn),
-            "hybrid + rerank": partial(search_hybrid_rerank, conn)
+            "hybrid + rerank": partial(search_hybrid_rerank, conn),
         }
-        results = [evaluate(name, fn, questions)
-                   for name, fn in methods.items()]
+        results = [evaluate(name, fn, questions) for name, fn in methods.items()]
 
     print("| Method | recall@1 | recall@5 | MRR | p50, ms |")
     print("|---|---|---|---|---|")
     for r in results:
         print(
-            f"| {r.method} | {r.recall_1:.2f} | {r.recall_5:.2f} | {r.mrr:.2f} | {r.p50_ms:.0f} |")
+            f"| {r.method} | {r.recall_1:.2f} | {r.recall_5:.2f} | {r.mrr:.2f} | {r.p50_ms:.0f} |"
+        )
 
     for r in results:
         print(f"\n{r.method} misses ({len(r.misses)}):")

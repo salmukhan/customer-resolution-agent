@@ -1,18 +1,18 @@
 """Do help-center answers cite real articles? One agent turn per RAG question."""
+
 import json
 import re
 from pathlib import Path
 
 from langfuse import get_client
-from openai_client import openai_client
 
-from agent.loop import agent_turn
 from agent.approval import AutoApprove
 from agent.gate import Session
+from agent.loop import agent_turn
+from openai_client import openai_client
 from retail.db import load_db
 
-QUESTIONS_PATH = Path(__file__).resolve(
-).parents[1] / "data" / "rag_questions.jsonl"
+QUESTIONS_PATH = Path(__file__).resolve().parents[1] / "data" / "rag_questions.jsonl"
 N_QUESTIONS = 10
 CITATION = re.compile(r"\[([^\]]+)\]")
 
@@ -32,7 +32,7 @@ def retrieved_titles(messages: list[dict]) -> set[str]:
             continue
         try:
             articles = json.loads(m["content"])["articles"]
-        except (json.JSONDecodeError, KeyError):
+        except json.JSONDecodeError, KeyError:
             continue
         titles.update(article["title"] for article in articles)
     return titles
@@ -40,8 +40,7 @@ def retrieved_titles(messages: list[dict]) -> set[str]:
 
 def check(client, db, question: dict) -> dict:
     messages = [{"role": "user", "content": question["question"]}]
-    reply = agent_turn(client, messages, db, {
-                       "input": 0, "output": 0}, Session(), AutoApprove())
+    reply = agent_turn(client, messages, db, {"input": 0, "output": 0}, Session(), AutoApprove())
     retrieved = retrieved_titles(messages)
     cited = set(CITATION.findall(reply))
     return {
@@ -65,8 +64,7 @@ def main() -> None:
     for q, r in zip(questions, results, strict=True):
         marks = " ".join("✓" if r[c] else "✗" for c in CHECKS)
         print(f"{marks}  {q['question']}")
-    print(" · ".join(
-        f"{c} {sum(r[c] for r in results)}/{len(results)}" for c in CHECKS))
+    print(" · ".join(f"{c} {sum(r[c] for r in results)}/{len(results)}" for c in CHECKS))
 
     print("\n--- replies without a citation ---")
     for q, r in zip(questions, results, strict=True):

@@ -1,5 +1,5 @@
-import inspect
 import copy
+import inspect
 from typing import get_type_hints
 
 from pydantic import create_model
@@ -10,13 +10,8 @@ from retail.tools import TOOLS
 
 def tool_schema(fn) -> dict:
     hints = get_type_hints(fn)
-    fields = {
-        name: (hints[name], ...)
-        for name in inspect.signature(fn).parameters
-        if name != "db"
-    }
-    params = create_model(f"{fn.__name__}_params", **
-                          fields).model_json_schema()
+    fields = {name: (hints[name], ...) for name in inspect.signature(fn).parameters if name != "db"}
+    params = create_model(f"{fn.__name__}_params", **fields).model_json_schema()
     params.pop("title", None)
     return {
         "type": "function",
@@ -38,10 +33,14 @@ SEARCH_HELP_CENTER = {
         "parameters": {
             "type": "object",
             "properties": {
-                "query": {"type": "string", "minLength": 1, "description": (
-                    "The customer's question in plain English, one topic per search. "
-                    "Example: 'how long do I have to return a delivered item'"
-                )},
+                "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": (
+                        "The customer's question in plain English, one topic per search. "
+                        "Example: 'how long do I have to return a delivered item'"
+                    ),
+                },
             },
             "required": ["query"],
             "additionalProperties": False,
@@ -50,8 +49,7 @@ SEARCH_HELP_CENTER = {
 }
 
 REASON_FIELD = "call_reason"
-REASON = {"type": "string",
-          "description": "One short sentence: why you call this tool now."}
+REASON = {"type": "string", "description": "One short sentence: why you call this tool now."}
 
 
 def with_reason(schema: dict) -> dict:
@@ -59,12 +57,10 @@ def with_reason(schema: dict) -> dict:
     params = schema["function"]["parameters"]
     props = params.setdefault("properties", {})
     if REASON_FIELD in props:
-        raise ValueError(
-            f"{schema['function']['name']} already has '{REASON_FIELD}'")
+        raise ValueError(f"{schema['function']['name']} already has '{REASON_FIELD}'")
     props[REASON_FIELD] = REASON
     params.setdefault("required", []).append(REASON_FIELD)
     return schema
 
 
-AGENT_TOOL_SCHEMAS = [with_reason(s)
-                      for s in [*TOOL_SCHEMAS, SEARCH_HELP_CENTER]]
+AGENT_TOOL_SCHEMAS = [with_reason(s) for s in [*TOOL_SCHEMAS, SEARCH_HELP_CENTER]]

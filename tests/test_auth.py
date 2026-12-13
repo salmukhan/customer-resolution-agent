@@ -8,16 +8,14 @@ from api.auth import require_api_token
 from api.main import MAX_TURNS, app, ensure_turns_left
 
 TOKEN = "test-token"
-PROTECTED = [("POST", "/chat"), ("POST", "/approvals/any-id"),
-             ("GET", "/handoffs")]
+PROTECTED = [("POST", "/chat"), ("POST", "/approvals/any-id"), ("GET", "/handoffs")]
 
 
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setenv("API_TOKEN", TOKEN)
     monkeypatch.setenv("OPENAI_API_KEY", "test")
-    app.dependency_overrides.pop(
-        require_api_token, None)
+    app.dependency_overrides.pop(require_api_token, None)
     return TestClient(app)
 
 

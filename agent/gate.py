@@ -1,9 +1,8 @@
 from dataclasses import dataclass
 
-from retail.models import RetailDB
-
 from agent.approval import PendingCall
 from agent.handoff import Handoff
+from retail.models import RetailDB
 
 AUTH_TOOLS = {"find_user_id_by_email", "find_user_id_by_name_zip"}
 
@@ -11,7 +10,9 @@ NOT_AUTHENTICATED = (
     "Customer is not authenticated. Ask for their email, or first name, last name and zip, "
     "then call find_user_id_by_email or find_user_id_by_name_zip."
 )
-OTHER_CUSTOMER = "This conversation is about another customer. Policy: one customer per conversation."
+OTHER_CUSTOMER = (
+    "This conversation is about another customer. Policy: one customer per conversation."
+)
 ORDER_NOT_FOUND = (
     "Order not found for the authenticated customer. "
     "Ask the customer to check the order ID or call get_user_details to see their orders."

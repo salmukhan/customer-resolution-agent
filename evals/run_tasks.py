@@ -6,14 +6,14 @@ from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 
 from langfuse import get_client, propagate_attributes
-from openai_client import openai_client
 
-from agent.loop import MODEL, agent_turn
 from agent.approval import AutoApprove
 from agent.gate import Session
+from agent.loop import MODEL, agent_turn
 from evals.simulator import CustomerSimulator, is_done
 from evals.tasks import load_tasks
 from evals.traces import new_run_dir, save_summary, save_trace
+from openai_client import openai_client
 from retail.db import db_hash, load_db
 from retail.tools import TOOLS
 
@@ -29,10 +29,10 @@ def diff_dbs(agent_db, gold):
     for oid, order in agent_db.orders.items():
         if order != gold.orders[oid]:
             print(f"  ORDER {oid}")
+            print(f"    agent: {order.model_dump(exclude={'items', 'address', 'fulfillments'})}")
             print(
-                f"    agent: {order.model_dump(exclude={'items', 'address', 'fulfillments'})}")
-            print(
-                f"    gold:  {gold.orders[oid].model_dump(exclude={'items', 'address', 'fulfillments'})}")
+                f"    gold:  {gold.orders[oid].model_dump(exclude={'items', 'address', 'fulfillments'})}"
+            )
     for uid, user in agent_db.users.items():
         if user != gold.users[uid]:
             print(f"  USER {uid} differs")
@@ -56,8 +56,11 @@ def run_task(client, base, task):
     usage = {"input": 0, "output": 0}
     latencies = []
     agent_msg = GREETING
-    with propagate_attributes(session_id=f"eval-task-{task['id']}-{uuid.uuid4().hex[:8]}",
-                              environment="eval", metadata={"task_id": str(task["id"])}):
+    with propagate_attributes(
+        session_id=f"eval-task-{task['id']}-{uuid.uuid4().hex[:8]}",
+        environment="eval",
+        metadata={"task_id": str(task["id"])},
+    ):
         for _ in range(MAX_TURNS):
             customer = sim.respond(agent_msg)
             if VERBOSE:
@@ -66,8 +69,7 @@ def run_task(client, base, task):
                 break
             messages.append({"role": "user", "content": customer})
             t0 = time.perf_counter()
-            agent_msg = agent_turn(client, messages, db,
-                                   usage, session, AutoApprove())
+            agent_msg = agent_turn(client, messages, db, usage, session, AutoApprove())
             latencies.append(time.perf_counter() - t0)
             if VERBOSE:
                 print(f"  AGENT: {agent_msg}")
@@ -118,8 +120,7 @@ def task_metrics(n_tasks: int = N_TASKS) -> dict:
         "cost_per_conversation_usd": round(sum(costs) / len(costs), 4),
     }
     failed_ids = [t["id"] for t, ok in zip(tasks, successes) if not ok]
-    save_summary(run_dir, {"model": MODEL, "n_tasks": n_tasks,
-                 **summary, "failed_ids": failed_ids})
+    save_summary(run_dir, {"model": MODEL, "n_tasks": n_tasks, **summary, "failed_ids": failed_ids})
     print(f"traces: {run_dir}")
     get_client().flush()
     return summary

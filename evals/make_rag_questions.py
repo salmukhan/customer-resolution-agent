@@ -35,13 +35,12 @@ if __name__ == "__main__":
     random.seed(42)
     client = openai_client()
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
-        policy = conn.execute(
-            "SELECT title, body FROM documents WHERE kind = 'policy'").fetchall()
+        policy = conn.execute("SELECT title, body FROM documents WHERE kind = 'policy'").fetchall()
         catalog = conn.execute(
-            "SELECT title, body FROM documents WHERE kind = 'catalog'").fetchall()
+            "SELECT title, body FROM documents WHERE kind = 'catalog'"
+        ).fetchall()
 
-    plan = [(t, b, 3) for t, b in policy] + [(t, b, 1)
-                                             for t, b in random.sample(catalog, 10)]
+    plan = [(t, b, 3) for t, b in policy] + [(t, b, 1) for t, b in random.sample(catalog, 10)]
 
     print("---", plan)
     rows = []

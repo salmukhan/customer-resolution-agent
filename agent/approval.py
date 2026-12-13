@@ -4,8 +4,10 @@ from typing import Protocol
 from retail.models import RetailDB
 from retail.tools import TOOLS
 
-REJECTED = ("The human reviewer rejected this action. Tell the customer it was not approved "
-            "and offer a transfer to a human agent. Do not retry.")
+REJECTED = (
+    "The human reviewer rejected this action. Tell the customer it was not approved "
+    "and offer a transfer to a human agent. Do not retry."
+)
 
 
 @dataclass
@@ -31,8 +33,7 @@ class AutoReject:
 
 class ConsoleApprover:
     def decide(self, request: ApprovalRequest) -> bool:
-        print(
-            f"\nTool: {request.tool}\nArgs: {request.args}\nChanges:\n{request.preview}")
+        print(f"\nTool: {request.tool}\nArgs: {request.args}\nChanges:\n{request.preview}")
         return input("Approve? [y/N] ").strip().lower() == "y"
 
 
@@ -69,12 +70,10 @@ def describe_change(before: RetailDB, after: RetailDB, args: dict) -> str:
     if "order_id" in args:
         order_id = args["order_id"]
         user_id = before.orders[order_id].user_id
-        lines += _diff(f"order {order_id}",
-                       before.orders[order_id], after.orders[order_id])
+        lines += _diff(f"order {order_id}", before.orders[order_id], after.orders[order_id])
     else:
         user_id = args["user_id"]
-    lines += _diff(f"user {user_id}",
-                   before.users[user_id], after.users[user_id])
+    lines += _diff(f"user {user_id}", before.users[user_id], after.users[user_id])
     return "\n".join(lines) or "No visible changes"
 
 

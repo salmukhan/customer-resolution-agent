@@ -24,8 +24,7 @@ def test_blank_query_asks_for_the_question(monkeypatch, query):
 
 
 def test_schema_requires_a_non_empty_query():
-    schema = next(s for s in AGENT_TOOL_SCHEMAS
-                  if s["function"]["name"] == "search_help_center")
+    schema = next(s for s in AGENT_TOOL_SCHEMAS if s["function"]["name"] == "search_help_center")
     assert schema["function"]["parameters"]["properties"]["query"]["minLength"] == 1
 
 

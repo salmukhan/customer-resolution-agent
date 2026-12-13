@@ -4,30 +4,33 @@ import uuid
 from dataclasses import dataclass, field, replace
 from functools import cache
 
-from fastapi import Depends, FastAPI, HTTPException, APIRouter
-from api.auth import require_api_token
+from fastapi import APIRouter, Depends, FastAPI, HTTPException
 from langfuse import propagate_attributes
 from langfuse.openai import OpenAI
 from openai import APIError
-from api.tracing import lifespan
 from pydantic import BaseModel
 
 from agent.approval import ApprovalRequest, DeferredApprover
 from agent.gate import Session
+from agent.handoff import Handoff
 from agent.loop import agent_turn, resume
+from api.auth import require_api_token
+from api.tracing import lifespan
 from openai_client import openai_client
 from retail.db import load_db
 from retail.models import RetailDB
-from agent.handoff import Handoff
 
 logger = logging.getLogger(__name__)
 
 IS_PRODUCTION = os.environ.get("LANGFUSE_TRACING_ENVIRONMENT") == "production"
 NO_DOCS = {"docs_url": None, "redoc_url": None, "openapi_url": None}
 
-app = FastAPI(title="Customer Resolution Agent", lifespan=lifespan,
-              telemetry={"tracing": False, "operation_spans": False},
-              **(NO_DOCS if IS_PRODUCTION else {}))
+app = FastAPI(
+    title="Customer Resolution Agent",
+    lifespan=lifespan,
+    telemetry={"tracing": False, "operation_spans": False},
+    **(NO_DOCS if IS_PRODUCTION else {}),
+)
 
 MAX_TURNS = 20
 MODEL_UNAVAILABLE = "The AI model is unavailable right now. Please try again in a minute."
@@ -88,8 +91,11 @@ def to_out(cid: str, conv: Conversation, out: str | ApprovalRequest) -> ChatOut:
     if isinstance(out, ApprovalRequest):
         approval_id = conv.session.pending.call_id
         APPROVALS[approval_id] = cid
-        return ChatOut(conversation_id=cid, handoff=handed_off, approval=ApprovalOut(
-            id=approval_id, tool=out.tool, args=out.args, preview=out.preview))
+        return ChatOut(
+            conversation_id=cid,
+            handoff=handed_off,
+            approval=ApprovalOut(id=approval_id, tool=out.tool, args=out.args, preview=out.preview),
+        )
     return ChatOut(conversation_id=cid, reply=out, handoff=handed_off)
 
 
@@ -100,8 +106,7 @@ def health() -> dict[str, str]:
 
 def ensure_turns_left(conv) -> None:
     if conv.turns >= MAX_TURNS:
-        raise HTTPException(
-            429, "Conversation limit reached. Start a new conversation.")
+        raise HTTPException(429, "Conversation limit reached. Start a new conversation.")
 
 
 @protected.post("/chat")
@@ -124,8 +129,9 @@ def chat(body: ChatIn, client: OpenAI = Depends(get_client)) -> ChatOut:
     conv.messages.append({"role": "user", "content": body.message})
     try:
         with propagate_attributes(session_id=cid, user_id=conv.session.user_id):
-            out = agent_turn(client, conv.messages, conv.db,
-                             conv.usage, conv.session, DeferredApprover())
+            out = agent_turn(
+                client, conv.messages, conv.db, conv.usage, conv.session, DeferredApprover()
+            )
     except APIError:
         logger.exception("Model call failed in conversation %s", cid)
         conv.turns -= 1
@@ -145,8 +151,15 @@ def decide(approval_id: str, body: DecisionIn, client: OpenAI = Depends(get_clie
     if conv.session.pending is None or conv.session.pending.call_id != approval_id:
         raise HTTPException(409, "Already decided")
     with propagate_attributes(session_id=cid, user_id=conv.session.user_id):
-        out = resume(client, conv.messages, conv.db, conv.usage,
-                     conv.session, body.approved, DeferredApprover())
+        out = resume(
+            client,
+            conv.messages,
+            conv.db,
+            conv.usage,
+            conv.session,
+            body.approved,
+            DeferredApprover(),
+        )
     return to_out(cid, conv, out)
 
 

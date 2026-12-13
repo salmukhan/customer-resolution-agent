@@ -36,8 +36,7 @@ def intent_accuracy(client: OpenAI, rows: list[dict]) -> float:
         if row["intent"] == predicted:
             counter += 1
         else:
-            print(
-                f"MISS: {row['instruction']}\n  gold: {row['intent']}\n  got:  {predicted}")
+            print(f"MISS: {row['instruction']}\n  gold: {row['intent']}\n  got:  {predicted}")
     return counter / len(rows)
 
 

@@ -24,8 +24,7 @@ def test_requires_authentication(db):
 def test_other_customers_order_is_denied(db):
     a, b = two_customers(db)
     with pytest.raises(AccessDenied):
-        check_access(Session(user_id=a), {
-                     "order_id": db.users[b].orders[0]}, db)
+        check_access(Session(user_id=a), {"order_id": db.users[b].orders[0]}, db)
 
 
 def test_other_customers_profile_is_denied(db):

@@ -3,15 +3,21 @@ import json
 from langfuse import get_client, observe, propagate_attributes
 from langfuse.openai import OpenAI
 
-from retail.models import RetailDB
-
+from agent.approval import (
+    ApprovalPending,
+    ApprovalRequest,
+    Approver,
+    AutoApprove,
+    AutoReject,
+    PendingCall,
+    run_write,
+)
+from agent.gate import AUTH_TOOLS, AccessDenied, Session, check_access
+from agent.handoff import STEP_LIMIT_REPLY, TRANSFER_TOOL, Handoff
+from agent.prompt import SYSTEM_PROMPT
 from agent.tool_schemas import AGENT_TOOL_SCHEMAS, REASON_FIELD
 from agent.tools import AGENT_TOOLS
-from agent.prompt import SYSTEM_PROMPT
-from agent.gate import AUTH_TOOLS, AccessDenied, Session, check_access
-from agent.approval import (ApprovalPending, ApprovalRequest, Approver, AutoApprove,
-                            AutoReject, PendingCall, run_write)
-from agent.handoff import TRANSFER_TOOL, Handoff, STEP_LIMIT_REPLY
+from retail.models import RetailDB
 from retail.tools import WRITE_TOOLS
 
 MODEL = "gpt-4.1-mini"
@@ -30,22 +36,29 @@ def last_customer_message(messages: list[dict]) -> str:
 
 def run_tool(name: str, args: dict, db: RetailDB, session: Session, approver: Approver) -> str:
     check_access(session, args, db)
-    raw = (run_write(name, args, db, approver) if name in WRITE_TOOLS
-           else AGENT_TOOLS[name](db, **args))
+    raw = (
+        run_write(name, args, db, approver)
+        if name in WRITE_TOOLS
+        else AGENT_TOOLS[name](db, **args)
+    )
     if name in AUTH_TOOLS:
         session.authenticate(raw)
     if name == TRANSFER_TOOL:
         session.handoff = Handoff(
-            reason="customer_request",
-            summary=args["summary"],
-            user_id=session.user_id
+            reason="customer_request", summary=args["summary"], user_id=session.user_id
         )
     return to_text(raw)
 
 
 @observe(name="handle-customer-message", as_type="agent", capture_input=False)
-def agent_turn(client: OpenAI, messages: list[dict], db: RetailDB, usage: dict,
-               session: Session, approver: Approver) -> str | ApprovalRequest:
+def agent_turn(
+    client: OpenAI,
+    messages: list[dict],
+    db: RetailDB,
+    usage: dict,
+    session: Session,
+    approver: Approver,
+) -> str | ApprovalRequest:
     """Call tools until the model replies with text. Appends every message to `messages`."""
     langfuse = get_client()
     langfuse.update_current_span(input=last_customer_message(messages))
@@ -66,74 +79,94 @@ def agent_turn(client: OpenAI, messages: list[dict], db: RetailDB, usage: dict,
                 messages.append({"role": "assistant", "content": msg.content})
                 return msg.content
 
-            messages.append({
-                "role": "assistant",
-                "content": msg.content,
-                "tool_calls": [
-                    {"id": c.id, "type": "function",
-                     "function": {"name": c.function.name, "arguments": c.function.arguments}}
-                    for c in msg.tool_calls
-                ],
-            })
+            messages.append(
+                {
+                    "role": "assistant",
+                    "content": msg.content,
+                    "tool_calls": [
+                        {
+                            "id": c.id,
+                            "type": "function",
+                            "function": {
+                                "name": c.function.name,
+                                "arguments": c.function.arguments,
+                            },
+                        }
+                        for c in msg.tool_calls
+                    ],
+                }
+            )
             for call in msg.tool_calls:
                 name = call.function.name
                 with langfuse.start_as_current_observation(
-                        as_type="tool", name=name, metadata={"tool_call_id": call.id}) as span:
+                    as_type="tool", name=name, metadata={"tool_call_id": call.id}
+                ) as span:
                     try:
                         args = json.loads(call.function.arguments)
                         reason = args.pop(REASON_FIELD, None)
-                        span.update(input=args, metadata={
-                                    "call_reason": reason})
+                        span.update(input=args, metadata={"call_reason": reason})
                         result = run_tool(name, args, db, session, approver)
                     except AccessDenied as e:
                         result = f"Access denied: {e}"
                         span.update(level="WARNING", status_message=result)
                     except ApprovalPending as e:
                         session.pending = PendingCall(call.id, e.request)
-                        span.update(output={"status": "approval_pending",
-                                            "preview": e.request.preview})
+                        span.update(
+                            output={"status": "approval_pending", "preview": e.request.preview}
+                        )
                         return e.request
                     except Exception as e:
                         result = f"Error: {e}"
                         span.update(level="ERROR", status_message=result)
                     span.update(output=result)
-                messages.append(
-                    {"role": "tool", "tool_call_id": call.id, "content": result})
+                messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
     last = last_customer_message(messages)
     session.handoff = Handoff(
         reason="step_limit",
         summary=f"Agent hit the step limit. Last customer message: {last}",
-        user_id=session.user_id
+        user_id=session.user_id,
     )
-    langfuse.update_current_span(
-        level="WARNING", status_message="Step limit reached")
+    langfuse.update_current_span(level="WARNING", status_message="Step limit reached")
     return STEP_LIMIT_REPLY
 
 
 @observe(name="resume-after-approval", as_type="agent", capture_input=False)
-def resume(client: OpenAI, messages: list[dict], db: RetailDB, usage: dict,
-           session: Session, approved: bool, approver: Approver) -> str | ApprovalRequest:
+def resume(
+    client: OpenAI,
+    messages: list[dict],
+    db: RetailDB,
+    usage: dict,
+    session: Session,
+    approved: bool,
+    approver: Approver,
+) -> str | ApprovalRequest:
     """Finish the paused tool call with the human's decision, then continue the turn."""
     pending = session.pending
     if pending is None:
         raise ValueError("nothing to resume")
     langfuse = get_client()
-    langfuse.update_current_span(input={"tool": pending.request.tool,
-                                        "args": pending.request.args,
-                                        "approved": approved})
+    langfuse.update_current_span(
+        input={"tool": pending.request.tool, "args": pending.request.args, "approved": approved}
+    )
     session.pending = None
     with propagate_attributes(user_id=session.user_id):
         with langfuse.start_as_current_observation(
-                as_type="tool", name=pending.request.tool, input=pending.request.args,
-                metadata={"tool_call_id": pending.call_id, "approved": approved}) as span:
+            as_type="tool",
+            name=pending.request.tool,
+            input=pending.request.args,
+            metadata={"tool_call_id": pending.call_id, "approved": approved},
+        ) as span:
             try:
-                raw = run_write(pending.request.tool, pending.request.args, db,
-                                AutoApprove() if approved else AutoReject())
+                raw = run_write(
+                    pending.request.tool,
+                    pending.request.args,
+                    db,
+                    AutoApprove() if approved else AutoReject(),
+                )
                 result = to_text(raw)
             except ValueError as e:
                 result = f"Error: {e}"
                 span.update(level="ERROR", status_message=result)
             span.update(output=result)
-    messages.append(
-        {"role": "tool", "tool_call_id": pending.call_id, "content": result})
+    messages.append({"role": "tool", "tool_call_id": pending.call_id, "content": result})
     return agent_turn(client, messages, db, usage, session, approver)

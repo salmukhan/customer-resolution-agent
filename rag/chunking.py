@@ -1,6 +1,6 @@
+import os
 from collections import Counter
 from dataclasses import dataclass
-import os
 
 import psycopg
 from psycopg.rows import class_row
@@ -17,7 +17,7 @@ class Doc:
 @dataclass
 class Chunk:
     document_id: int
-    strategy: str      # "doc" | "para"
+    strategy: str  # "doc" | "para"
     chunk_index: int
     content: str
 
@@ -55,12 +55,9 @@ def build_chunks(docs: list[Doc]) -> list[Chunk]:
     for strategy, fn in STRATEGIES.items():
         for doc in docs:
             for i, text in enumerate(fn(doc)):
-                chunks.append(Chunk(
-                    document_id=doc.id,
-                    strategy=strategy,
-                    chunk_index=i,
-                    content=text
-                ))
+                chunks.append(
+                    Chunk(document_id=doc.id, strategy=strategy, chunk_index=i, content=text)
+                )
     return chunks
 
 
@@ -71,8 +68,7 @@ if __name__ == "__main__":
 
         print(Counter(c.strategy for c in chunks))
         for s in STRATEGIES:
-            print(s, "max_len:", max(len(c.content)
-                  for c in chunks if c.strategy == s))
+            print(s, "max_len:", max(len(c.content) for c in chunks if c.strategy == s))
 
         policy_ids = {d.id for d in docs if d.kind == "policy"}
         for c in [c for c in chunks if c.strategy == "para" and c.document_id in policy_ids][:3]:

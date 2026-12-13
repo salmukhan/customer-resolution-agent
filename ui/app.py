@@ -24,7 +24,7 @@ def error_detail(response: httpx.Response) -> str:
     """FastAPI puts the reason into {"detail": ...}; a proxy may return HTML instead."""
     try:
         return str(response.json()["detail"])
-    except (ValueError, KeyError):
+    except ValueError, KeyError:
         return response.text[:200]
 
 
@@ -61,8 +61,10 @@ def handle_response(data: dict) -> None:
     st.session_state.pending = data.get("approval")
     st.session_state.handed_off = data.get("handoff", False)
     if st.session_state.pending:
-        say("assistant",
-            f"⏳ This action needs operator approval: `{st.session_state.pending['tool']}`")
+        say(
+            "assistant",
+            f"⏳ This action needs operator approval: `{st.session_state.pending['tool']}`",
+        )
     elif data.get("reply"):
         say("assistant", data["reply"])
 
@@ -70,8 +72,7 @@ def handle_response(data: dict) -> None:
 def handle_error(err: ApiError) -> None:
     if err.status == 404:
         start_new_conversation()
-        st.warning(
-            "The server restarted and lost this conversation. Please start again.")
+        st.warning("The server restarted and lost this conversation. Please start again.")
     else:
         st.error(err.detail)
 
@@ -118,12 +119,13 @@ if pending:
             send(f"/approvals/{pending['id']}", {"approved": False})
 
 if st.session_state.handed_off:
-    st.info("🧑‍💼 This conversation was handed off to a human agent. Start a new conversation to continue.")
+    st.info(
+        "🧑‍💼 This conversation was handed off to a human agent. Start a new conversation to continue."
+    )
 
 input_locked = bool(pending) or st.session_state.handed_off
 if prompt := st.chat_input("Write to support", disabled=input_locked):
     say("user", prompt)
     with st.chat_message("user"):
         st.markdown(prompt)
-    send(
-        "/chat", {"conversation_id": st.session_state.conversation_id, "message": prompt})
+    send("/chat", {"conversation_id": st.session_state.conversation_id, "message": prompt})

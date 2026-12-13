@@ -32,8 +32,7 @@ def test_write_pauses_the_turn(db, setup):
     client = FakeClient(tool_call("call_1", "cancel_pending_order", args))
     before = db_hash(db)
 
-    out = agent_turn(client, [], db, {
-                     "input": 0, "output": 0}, session, DeferredApprover())
+    out = agent_turn(client, [], db, {"input": 0, "output": 0}, session, DeferredApprover())
 
     assert isinstance(out, ApprovalRequest)
     assert session.pending.call_id == "call_1"
@@ -42,13 +41,11 @@ def test_write_pauses_the_turn(db, setup):
 
 def test_resume_approved_applies_and_continues(db, setup):
     order_id, args, session = setup
-    client = FakeClient(
-        tool_call("call_1", "cancel_pending_order", args), text("Cancelled."))
+    client = FakeClient(tool_call("call_1", "cancel_pending_order", args), text("Cancelled."))
     messages, usage = [], {"input": 0, "output": 0}
     agent_turn(client, messages, db, usage, session, DeferredApprover())
 
-    out = resume(client, messages, db, usage, session,
-                 approved=True, approver=DeferredApprover())
+    out = resume(client, messages, db, usage, session, approved=True, approver=DeferredApprover())
 
     assert out == "Cancelled."
     assert db.orders[order_id].status == "cancelled"
@@ -59,14 +56,12 @@ def test_resume_approved_applies_and_continues(db, setup):
 
 def test_resume_rejected_keeps_db(db, setup):
     order_id, args, session = setup
-    client = FakeClient(
-        tool_call("call_1", "cancel_pending_order", args), text("Not approved."))
+    client = FakeClient(tool_call("call_1", "cancel_pending_order", args), text("Not approved."))
     messages, usage = [], {"input": 0, "output": 0}
     agent_turn(client, messages, db, usage, session, DeferredApprover())
     before = db_hash(db)
 
-    resume(client, messages, db, usage, session,
-           approved=False, approver=DeferredApprover())
+    resume(client, messages, db, usage, session, approved=False, approver=DeferredApprover())
 
     assert db_hash(db) == before
     assert messages[-2]["content"] == REJECTED

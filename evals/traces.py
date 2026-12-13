@@ -14,18 +14,23 @@ def new_run_dir() -> Path:
     return path
 
 
-def save_trace(run_dir: Path, task_id: str, success: bool, usage: dict,
-               latencies: list[float], messages: list[dict]) -> None:
+def save_trace(
+    run_dir: Path,
+    task_id: str,
+    success: bool,
+    usage: dict,
+    latencies: list[float],
+    messages: list[dict],
+) -> None:
     """One readable JSON file per task: result + full transcript."""
     data = {
         "task_id": task_id,
         "success": success,
         "usage": usage,
         "latencies": latencies,
-        "messages": messages
+        "messages": messages,
     }
-    (run_dir / f"{task_id}.json").write_text(json.dumps(data,
-                                                        indent=2, ensure_ascii=False))
+    (run_dir / f"{task_id}.json").write_text(json.dumps(data, indent=2, ensure_ascii=False))
 
 
 def save_summary(run_dir: Path, summary: dict) -> None:

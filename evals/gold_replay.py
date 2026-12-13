@@ -20,8 +20,7 @@ for task in tasks:
     if db_hash(db) != base_hash:
         changed += 1
 
-print(
-    f"replayed OK: {len(tasks) - len(errors)}/{len(tasks)}, DB changed: {changed}")
+print(f"replayed OK: {len(tasks) - len(errors)}/{len(tasks)}, DB changed: {changed}")
 for f in errors:
     print(f)
 print(f"replayed: {len(tasks) - len(errors)}/{len(tasks)}")

@@ -4,8 +4,15 @@ import operator
 from typing import List
 
 from retail.models import (
-    GiftCard, Order, OrderPayment, PaymentMethod, Product,
-    RetailDB, User, UserAddress, Variant,
+    GiftCard,
+    Order,
+    OrderPayment,
+    PaymentMethod,
+    Product,
+    RetailDB,
+    User,
+    UserAddress,
+    Variant,
 )
 
 
@@ -42,9 +49,7 @@ def _get_variant(db: RetailDB, product_id: str, variant_id: str) -> Variant:
     return product.variants[variant_id]
 
 
-def _get_payment_method(
-    db: RetailDB, user_id: str, payment_method_id: str
-) -> PaymentMethod:
+def _get_payment_method(db: RetailDB, user_id: str, payment_method_id: str) -> PaymentMethod:
     user = _get_user(db, user_id)
     if payment_method_id not in user.payment_methods:
         raise ValueError("Payment method not found")
@@ -58,8 +63,12 @@ def _is_pending_order(order: Order) -> bool:
 
 MAX_EXPRESSION_CHARS = 100
 EXPRESSION_CHARS = set("0123456789+-*/(). ")
-BINARY_OPS = {ast.Add: operator.add, ast.Sub: operator.sub,
-              ast.Mult: operator.mul, ast.Div: operator.truediv}
+BINARY_OPS = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+}
 
 
 def _evaluate(node: ast.AST) -> int | float:
@@ -69,8 +78,7 @@ def _evaluate(node: ast.AST) -> int | float:
         return -_evaluate(node.operand)
     if isinstance(node, ast.BinOp) and type(node.op) in BINARY_OPS:
         return BINARY_OPS[type(node.op)](_evaluate(node.left), _evaluate(node.right))
-    raise ValueError(
-        "Only numbers, + - * /, unary minus and parentheses are allowed")
+    raise ValueError("Only numbers, + - * /, unary minus and parentheses are allowed")
 
 
 def calculate(db: RetailDB, expression: str) -> str:
@@ -80,8 +88,7 @@ def calculate(db: RetailDB, expression: str) -> str:
         expression: The mathematical expression to calculate, such as '2 + 2'. The expression can contain numbers, operators (+, -, *, /), parentheses, and spaces.
     """
     if len(expression) > MAX_EXPRESSION_CHARS:
-        raise ValueError(
-            f"Expression is too long (max {MAX_EXPRESSION_CHARS} characters)")
+        raise ValueError(f"Expression is too long (max {MAX_EXPRESSION_CHARS} characters)")
     if "**" in expression:
         raise ValueError("Exponentiation (**) is not allowed")
     if not set(expression) <= EXPRESSION_CHARS:
@@ -261,8 +268,7 @@ def exchange_delivered_order_items(
 
     diff_price = 0
     for item_id, new_item_id in zip(item_ids, new_item_ids):
-        item = next(
-            (item for item in order.items if item.item_id == item_id), None)
+        item = next((item for item in order.items if item.item_id == item_id), None)
         if item is None:
             raise ValueError(f"Item {item_id} not found")
         product_id = item.product_id
@@ -279,9 +285,7 @@ def exchange_delivered_order_items(
     payment_method = _get_payment_method(db, order.user_id, payment_method_id)
 
     if isinstance(payment_method, GiftCard) and payment_method.balance < diff_price:
-        raise ValueError(
-            "Insufficient gift card balance to pay for the price difference"
-        )
+        raise ValueError("Insufficient gift card balance to pay for the price difference")
 
     order.status = "exchange requested"
     order.exchange_items = sorted(item_ids)
@@ -357,11 +361,8 @@ def modify_pending_order_items(
     diff_price = 0
     for item_id, new_item_id in zip(item_ids, new_item_ids):
         if item_id == new_item_id:
-            raise ValueError(
-                "The new item id should be different from the old item id"
-            )
-        item = next(
-            (item for item in order.items if item.item_id == item_id), None)
+            raise ValueError("The new item id should be different from the old item id")
+        item = next((item for item in order.items if item.item_id == item_id), None)
         if item is None:
             raise ValueError(f"Item {item_id} not found")
         product_id = item.product_id
@@ -376,8 +377,7 @@ def modify_pending_order_items(
     payment_method = _get_payment_method(db, order.user_id, payment_method_id)
 
     if isinstance(payment_method, GiftCard) and payment_method.balance < diff_price:
-        raise ValueError(
-            "Insufficient gift card balance to pay for the new item")
+        raise ValueError("Insufficient gift card balance to pay for the new item")
 
     order.payment_history.append(
         OrderPayment(
@@ -392,8 +392,7 @@ def modify_pending_order_items(
 
     # τ quirk kept 1:1: `variant` comes from the last iteration of the loop above
     for item_id, new_item_id in zip(item_ids, new_item_ids):
-        item = next(
-            (item for item in order.items if item.item_id == item_id), None)
+        item = next((item for item in order.items if item.item_id == item_id), None)
         if item is None:
             raise ValueError(f"Item {item_id} not found")
         item.item_id = new_item_id
@@ -420,17 +419,11 @@ def modify_pending_order_payment(
 
     payment_method = _get_payment_method(db, order.user_id, payment_method_id)
 
-    if (
-        len(order.payment_history) != 1
-        or order.payment_history[0].transaction_type != "payment"
-    ):
-        raise ValueError(
-            "There should be exactly one payment for a pending order")
+    if len(order.payment_history) != 1 or order.payment_history[0].transaction_type != "payment":
+        raise ValueError("There should be exactly one payment for a pending order")
 
     if order.payment_history[0].payment_method_id == payment_method_id:
-        raise ValueError(
-            "The new payment method should be different from the current one"
-        )
+        raise ValueError("The new payment method should be different from the current one")
 
     amount = order.payment_history[0].amount
 
@@ -527,8 +520,7 @@ def return_delivered_order_items(
         not isinstance(payment_method, GiftCard)
         and payment_method_id != order.payment_history[0].payment_method_id
     ):
-        raise ValueError(
-            "Payment method should be the original payment method")
+        raise ValueError("Payment method should be the original payment method")
 
     all_item_ids = [item.item_id for item in order.items]
     for item_id in item_ids:
@@ -544,18 +536,31 @@ def return_delivered_order_items(
 TOOLS = {
     f.__name__: f
     for f in [
-        find_user_id_by_email, find_user_id_by_name_zip, get_order_details,
-        get_product_details, get_item_details, get_user_details, list_all_product_types,
-        cancel_pending_order, exchange_delivered_order_items, modify_pending_order_address,
-        modify_pending_order_items, modify_pending_order_payment, modify_user_address,
+        find_user_id_by_email,
+        find_user_id_by_name_zip,
+        get_order_details,
+        get_product_details,
+        get_item_details,
+        get_user_details,
+        list_all_product_types,
+        cancel_pending_order,
+        exchange_delivered_order_items,
+        modify_pending_order_address,
+        modify_pending_order_items,
+        modify_pending_order_payment,
+        modify_user_address,
         return_delivered_order_items,
-        calculate, transfer_to_human_agents,
+        calculate,
+        transfer_to_human_agents,
     ]
 }
 
 WRITE_TOOLS = {
-    "cancel_pending_order", "exchange_delivered_order_items",
-    "modify_pending_order_address", "modify_pending_order_items",
-    "modify_pending_order_payment", "modify_user_address",
+    "cancel_pending_order",
+    "exchange_delivered_order_items",
+    "modify_pending_order_address",
+    "modify_pending_order_items",
+    "modify_pending_order_payment",
+    "modify_user_address",
     "return_delivered_order_items",
 }

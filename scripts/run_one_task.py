@@ -1,13 +1,14 @@
 """Run one train task (agent vs customer simulator) and print the full transcript."""
+
 import sys
 
 from langfuse import get_client
-from openai_client import openai_client
 
 from evals.run_tasks import run_task
 from evals.tasks import load_tasks
-from retail.db import load_db
 from evals.traces import print_transcript
+from openai_client import openai_client
+from retail.db import load_db
 
 
 def main() -> None:
@@ -17,8 +18,7 @@ def main() -> None:
         sys.exit(f"Task {task_id} is not in the train split")
     success, latencies, usage, messages = run_task(openai_client(), load_db(), task)
     print_transcript(messages)
-    print(
-        f"\nSUCCESS {success} | agent turns {len(latencies)} | usage {usage}")
+    print(f"\nSUCCESS {success} | agent turns {len(latencies)} | usage {usage}")
     get_client().flush()
 
 

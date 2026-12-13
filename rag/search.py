@@ -1,4 +1,5 @@
 import os
+from collections import defaultdict
 
 import psycopg
 from langfuse import get_client, observe
@@ -6,8 +7,6 @@ from pgvector import Vector
 from pgvector.psycopg import register_vector
 
 from rag.embeddings import embed
-
-from collections import defaultdict
 
 CANDIDATES = 20
 FTS_SQL = """
@@ -26,7 +25,9 @@ def connect() -> psycopg.Connection:
     return conn
 
 
-def nearest_chunks(conn, query: str, strategy: str, limit: int = CANDIDATES) -> list[tuple[str, float]]:
+def nearest_chunks(
+    conn, query: str, strategy: str, limit: int = CANDIDATES
+) -> list[tuple[str, float]]:
     qvec = embed([query])[0]
     return conn.execute(
         """
@@ -42,7 +43,7 @@ def nearest_chunks(conn, query: str, strategy: str, limit: int = CANDIDATES) -> 
 
 def search_vector(conn, query: str, k: int = 5, strategy: str = "doc") -> list[str]:
     titles: list[str] = []
-    for (title, _) in nearest_chunks(conn, query, strategy):
+    for title, _ in nearest_chunks(conn, query, strategy):
         if title not in titles:
             titles.append(title)
         if len(titles) >= k:
@@ -65,7 +66,8 @@ def rrf(rankings: list[list[str]], k: int = 60) -> list[str]:
 @observe(name="retrieve-help-articles", as_type="retriever", capture_input=False)
 def search_hybrid(conn, q: str, k: int = 5) -> list[str]:
     get_client().update_current_span(
-        input=q, metadata={"k": k, "method": "rrf: vector (para chunks) + full-text"})
+        input=q, metadata={"k": k, "method": "rrf: vector (para chunks) + full-text"}
+    )
     search_vectors_top = search_vector(conn, q, 20, strategy="para")
     search_fulltext_top = search_fulltext(conn, q, 20)
     return rrf([search_vectors_top, search_fulltext_top])[:k]

@@ -1,7 +1,10 @@
 from retail.db import load_db
 from retail.tools import (
-    calculate, find_user_id_by_name_zip, get_order_details,
-    get_product_details, get_user_details,
+    calculate,
+    find_user_id_by_name_zip,
+    get_order_details,
+    get_product_details,
+    get_user_details,
 )
 
 db = load_db()

@@ -22,26 +22,24 @@ class CustomerSimulator:
     def __init__(self, client: OpenAI, instructions: dict, model: str = "gpt-4.1-mini"):
         self.client = client
         self.model = model
-        self.messages = [{
-            "role": "system",
-            "content": SYSTEM.format(instructions=json.dumps(instructions, indent=2), stop=STOP)
-        }]
+        self.messages = [
+            {
+                "role": "system",
+                "content": SYSTEM.format(
+                    instructions=json.dumps(instructions, indent=2), stop=STOP
+                ),
+            }
+        ]
 
     def respond(self, agent_message: str) -> str:
-        self.messages.append({
-            "role": "user",
-            "content": agent_message
-        })
+        self.messages.append({"role": "user", "content": agent_message})
         response = self.client.chat.completions.create(
             model=self.model,
             messages=self.messages,
             name="simulate-customer-reply",
         )
         content = response.choices[0].message.content
-        self.messages.append({
-            "role": "assistant",
-            "content": content
-        })
+        self.messages.append({"role": "assistant", "content": content})
         return content
 
 

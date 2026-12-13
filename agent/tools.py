@@ -4,7 +4,7 @@ import logging
 import openai
 import psycopg
 
-from rag.search import fetch_bodies, search_hybrid, connect
+from rag.search import connect, fetch_bodies, search_hybrid
 from retail.tools import TOOLS
 
 logger = logging.getLogger(__name__)
@@ -61,7 +61,7 @@ def search_help_center(db, query: str) -> str:
         with connect() as conn:
             titles = search_hybrid(conn, query, k=5)
             bodies = fetch_bodies(conn, titles)
-    except (psycopg.Error, openai.APIError):
+    except psycopg.Error, openai.APIError:
         logger.exception("help center search failed")
         return UNAVAILABLE
     items = [{"title": t, "text": clip(bodies[t])} for t in titles]

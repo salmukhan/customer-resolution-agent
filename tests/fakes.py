@@ -20,7 +20,8 @@ def text(content: str):
 
 def model_down() -> openai.APIError:
     return openai.APITimeoutError(
-        request=httpx2.Request("POST", "https://api.openai.com/v1/chat/completions"))
+        request=httpx2.Request("POST", "https://api.openai.com/v1/chat/completions")
+    )
 
 
 class FakeClient:

@@ -3,12 +3,15 @@ import pytest
 from retail.tools import calculate
 
 
-@pytest.mark.parametrize("expression, expected", [
-    ("2 + 2 * 3", "8.0"),
-    ("-(3 - 5) * 2", "4.0"),
-    ("7 / 3", "2.33"),
-    ("1319.43 - 302.67 + 271.89", "1288.65"),
-])
+@pytest.mark.parametrize(
+    "expression, expected",
+    [
+        ("2 + 2 * 3", "8.0"),
+        ("-(3 - 5) * 2", "4.0"),
+        ("7 / 3", "2.33"),
+        ("1319.43 - 302.67 + 271.89", "1288.65"),
+    ],
+)
 def test_valid_expression(expression, expected):
     assert calculate(None, expression) == expected
 

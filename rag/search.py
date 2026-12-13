@@ -51,8 +51,8 @@ def search_vector(conn, query: str, k: int = 5, strategy: str = "doc") -> list[s
     return titles
 
 
-def search_fulltext(conn, question: str, k: int = 5) -> list[str]:
-    return [row[0] for row in conn.execute(FTS_SQL, {"q": question, "k": k}).fetchall()]
+def search_fulltext(conn, query: str, k: int = 5) -> list[str]:
+    return [row[0] for row in conn.execute(FTS_SQL, {"q": query, "k": k}).fetchall()]
 
 
 def rrf(rankings: list[list[str]], k: int = 60) -> list[str]:
@@ -64,13 +64,13 @@ def rrf(rankings: list[list[str]], k: int = 60) -> list[str]:
 
 
 @observe(name="retrieve-help-articles", as_type="retriever", capture_input=False)
-def search_hybrid(conn, q: str, k: int = 5) -> list[str]:
+def search_hybrid(conn, query: str, k: int = 5) -> list[str]:
     get_client().update_current_span(
-        input=q, metadata={"k": k, "method": "rrf: vector (para chunks) + full-text"}
+        input=query, metadata={"k": k, "method": "rrf: vector (para chunks) + full-text"}
     )
-    search_vectors_top = search_vector(conn, q, 20, strategy="para")
-    search_fulltext_top = search_fulltext(conn, q, 20)
-    return rrf([search_vectors_top, search_fulltext_top])[:k]
+    vector_titles = search_vector(conn, query, 20, strategy="para")
+    fulltext_titles = search_fulltext(conn, query, 20)
+    return rrf([vector_titles, fulltext_titles])[:k]
 
 
 def fetch_bodies(conn, titles: list[str]) -> dict[str, str]:
@@ -89,8 +89,8 @@ if __name__ == "__main__":
         "do you have wireless headphones in black?",
     ]
     with connect() as conn:
-        for q in queries:
-            print(f"\n{q}")
-            for title, dist in nearest_chunks(conn, q, "doc", 5):
+        for query in queries:
+            print(f"\n{query}")
+            for title, dist in nearest_chunks(conn, query, "doc", 5):
                 print(f"  {dist:.3f}  {title}")
-            print("  para:", search_vector(conn, q, 5, "para"))
+            print("  para:", search_vector(conn, query, 5, "para"))

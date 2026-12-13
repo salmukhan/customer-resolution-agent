@@ -16,7 +16,7 @@ class Ranking(BaseModel):
     ids: list[int]  # candidate numbers, most relevant first
 
 
-def rerank(conn, q: str, titles: list[str], k: int = 5) -> list[str]:
+def rerank(conn, query: str, titles: list[str], k: int = 5) -> list[str]:
     bodies = dict(
         conn.execute(
             "SELECT title, body FROM documents WHERE title = ANY(%s)", (titles,)
@@ -28,7 +28,7 @@ def rerank(conn, q: str, titles: list[str], k: int = 5) -> list[str]:
     response = openai_client().responses.parse(
         model=RERANK_MODEL,
         instructions=INSTRUCTIONS,
-        input=f"Question: {q}\n\nCandidates:\n{candidates}",
+        input=f"Question: {query}\n\nCandidates:\n{candidates}",
         text_format=Ranking,
         temperature=0,
         name="rerank-documents",
@@ -41,6 +41,6 @@ def rerank(conn, q: str, titles: list[str], k: int = 5) -> list[str]:
     return ranked[:k]
 
 
-def search_hybrid_rerank(conn, q: str, k: int = 5) -> list[str]:
-    candidates = search_hybrid(conn, q, CANDIDATES)
-    return rerank(conn, q, candidates, k)
+def search_hybrid_rerank(conn, query: str, k: int = 5) -> list[str]:
+    candidates = search_hybrid(conn, query, CANDIDATES)
+    return rerank(conn, query, candidates, k)

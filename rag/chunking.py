@@ -1,9 +1,13 @@
 import os
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Literal
 
 import psycopg
 from psycopg.rows import class_row
+
+Strategy = Literal["doc", "para"]
 
 
 @dataclass
@@ -17,7 +21,7 @@ class Doc:
 @dataclass
 class Chunk:
     document_id: int
-    strategy: str  # "doc" | "para"
+    strategy: Strategy
     chunk_index: int
     content: str
 
@@ -47,7 +51,7 @@ def chunk_para(doc: Doc, max_chars: int = 500) -> list[str]:
     return [f"{doc.title}\n\n{part}" for part in parts]
 
 
-STRATEGIES = {"doc": chunk_doc, "para": chunk_para}
+STRATEGIES: dict[Strategy, Callable[[Doc], list[str]]] = {"doc": chunk_doc, "para": chunk_para}
 
 
 def build_chunks(docs: list[Doc]) -> list[Chunk]:

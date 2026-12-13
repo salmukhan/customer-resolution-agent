@@ -1,4 +1,3 @@
-# tests/test_pause_resume.py
 import pytest
 
 from agent.approval import REJECTED, ApprovalRequest, DeferredApprover

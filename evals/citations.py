@@ -32,7 +32,7 @@ def retrieved_titles(messages: list[dict]) -> set[str]:
             continue
         try:
             articles = json.loads(m["content"])["articles"]
-        except json.JSONDecodeError, KeyError:
+        except (json.JSONDecodeError, KeyError):
             continue
         titles.update(article["title"] for article in articles)
     return titles

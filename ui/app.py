@@ -24,7 +24,7 @@ def error_detail(response: httpx.Response) -> str:
     """FastAPI puts the reason into {"detail": ...}; a proxy may return HTML instead."""
     try:
         return str(response.json()["detail"])
-    except ValueError, KeyError:
+    except (ValueError, KeyError):
         return response.text[:200]
 
 

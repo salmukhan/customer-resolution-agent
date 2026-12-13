@@ -1,8 +1,9 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from api.main import APPROVALS, CONVERSATIONS, HANDOFFS, app, base_db, get_client
-from tests.fakes import FakeClient, text, tool_call
+from api.main import (APPROVALS, CONVERSATIONS, HANDOFFS, MODEL_UNAVAILABLE, app,
+                      base_db, get_client)
+from tests.fakes import FakeClient, model_down, text, tool_call
 from api.auth import require_api_token
 
 
@@ -90,3 +91,30 @@ def test_handoff_reaches_inbox_and_blocks_chat(api):
     r = api.post(
         "/chat", json={"conversation_id": cid, "message": "still there?"})
     assert r.status_code == 409
+
+
+def test_model_error_is_503_and_undoes_the_turn(api):
+    fake = FakeClient(
+        text("Hello!"),
+        tool_call("c1", "transfer_to_human_agents", {"summary": "Wants a human"}),
+        model_down(),
+    )
+    app.dependency_overrides[get_client] = lambda: fake
+    cid = api.post("/chat", json={"message": "hi"}).json()["conversation_id"]
+    before = list(CONVERSATIONS[cid].messages)
+
+    r = api.post("/chat", json={"conversation_id": cid, "message": "human please"})
+
+    assert r.status_code == 503
+    assert r.json() == {"detail": MODEL_UNAVAILABLE}
+    conv = CONVERSATIONS[cid]
+    assert conv.messages == before
+    assert conv.turns == 1
+    assert conv.session.handoff is None
+
+
+def test_model_error_on_first_message_stores_nothing(api):
+    app.dependency_overrides[get_client] = lambda: FakeClient(model_down())
+    r = api.post("/chat", json={"message": "hi"})
+    assert r.status_code == 503
+    assert CONVERSATIONS == {}

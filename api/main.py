@@ -1,32 +1,43 @@
+import logging
+import os
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cache
 
 from fastapi import Depends, FastAPI, HTTPException, APIRouter
 from api.auth import require_api_token
 from langfuse import propagate_attributes
 from langfuse.openai import OpenAI
+from openai import APIError
 from api.tracing import lifespan
 from pydantic import BaseModel
 
 from agent.approval import ApprovalRequest, DeferredApprover
 from agent.gate import Session
 from agent.loop import agent_turn, resume
+from openai_client import openai_client
 from retail.db import load_db
 from retail.models import RetailDB
 from agent.handoff import Handoff
 
+logger = logging.getLogger(__name__)
+
+# The deployment environment is set once, for Langfuse; see render.yaml.
+IS_PRODUCTION = os.environ.get("LANGFUSE_TRACING_ENVIRONMENT") == "production"
+NO_DOCS = {"docs_url": None, "redoc_url": None, "openapi_url": None}
+
 app = FastAPI(title="Customer Resolution Agent", lifespan=lifespan,
-              telemetry={"tracing": False, "operation_spans": False})
+              telemetry={"tracing": False, "operation_spans": False},
+              **(NO_DOCS if IS_PRODUCTION else {}))
 
 MAX_TURNS = 20
+MODEL_UNAVAILABLE = "The AI model is unavailable right now. Please try again in a minute."
 
 protected = APIRouter(dependencies=[Depends(require_api_token)])
 
 
-@cache
 def get_client() -> OpenAI:
-    return OpenAI()
+    return openai_client()
 
 
 @cache
@@ -98,8 +109,7 @@ def ensure_turns_left(conv) -> None:
 def chat(body: ChatIn, client: OpenAI = Depends(get_client)) -> ChatOut:
     if body.conversation_id is None:
         cid = str(uuid.uuid4())
-        conv = CONVERSATIONS[cid] = Conversation(
-            db=base_db().model_copy(deep=True))
+        conv = Conversation(db=base_db().model_copy(deep=True))
     else:
         cid = body.conversation_id
         conv = CONVERSATIONS.get(cid)
@@ -110,11 +120,21 @@ def chat(body: ChatIn, client: OpenAI = Depends(get_client)) -> ChatOut:
         if conv.session.handoff is not None:
             raise HTTPException(409, "Handed off to a human agent")
     ensure_turns_left(conv)
+    n_messages, session_before = len(conv.messages), replace(conv.session)
     conv.turns += 1
     conv.messages.append({"role": "user", "content": body.message})
-    with propagate_attributes(session_id=cid, user_id=conv.session.user_id):
-        out = agent_turn(client, conv.messages, conv.db,
-                         conv.usage, conv.session, DeferredApprover())
+    try:
+        with propagate_attributes(session_id=cid, user_id=conv.session.user_id):
+            out = agent_turn(client, conv.messages, conv.db,
+                             conv.usage, conv.session, DeferredApprover())
+    except APIError:
+        logger.exception("Model call failed in conversation %s", cid)
+        # Undo the whole turn, including tool calls it made before the failure.
+        conv.turns -= 1
+        del conv.messages[n_messages:]
+        conv.session = session_before
+        raise HTTPException(503, MODEL_UNAVAILABLE)
+    CONVERSATIONS[cid] = conv
     return to_out(cid, conv, out)
 
 
@@ -134,7 +154,7 @@ def decide(approval_id: str, body: DecisionIn, client: OpenAI = Depends(get_clie
 
 @protected.get("/handoffs")
 def handoffs() -> list[dict]:
-    return [{"conversation_id": cid, **h.model_dump()} for cid, h in HANDOFFS.items()]
+    return [{"conversation_id": cid, **h.model_dump()} for cid, h in list(HANDOFFS.items())]
 
 
 app.include_router(protected)

@@ -1,8 +1,6 @@
-from functools import cache
-
-from langfuse.openai import OpenAI
 from pydantic import BaseModel
 
+from openai_client import openai_client
 from rag.search import search_hybrid
 
 RERANK_MODEL = "gpt-4.1-mini"
@@ -18,18 +16,13 @@ class Ranking(BaseModel):
     ids: list[int]  # candidate numbers, most relevant first
 
 
-@cache
-def _client() -> OpenAI:
-    return OpenAI()
-
-
 def rerank(conn, q: str, titles: list[str], k: int = 5) -> list[str]:
     bodies = dict(conn.execute(
         "SELECT title, body FROM documents WHERE title = ANY(%s)", (titles,)
     ).fetchall())
     candidates = "\n\n".join(
         f"[{i}] {t}\n{bodies[t][:MAX_CHARS]}" for i, t in enumerate(titles, start=1))
-    response = _client().responses.parse(
+    response = openai_client().responses.parse(
         model=RERANK_MODEL,
         instructions=INSTRUCTIONS,
         input=f"Question: {q}\n\nCandidates:\n{candidates}",

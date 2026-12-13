@@ -1,4 +1,6 @@
+import ast
 import json
+import operator
 from typing import List
 
 from retail.models import (
@@ -54,15 +56,45 @@ def _is_pending_order(order: Order) -> bool:
     return "pending" in order.status
 
 
+MAX_EXPRESSION_CHARS = 100
+EXPRESSION_CHARS = set("0123456789+-*/(). ")
+BINARY_OPS = {ast.Add: operator.add, ast.Sub: operator.sub,
+              ast.Mult: operator.mul, ast.Div: operator.truediv}
+
+
+def _evaluate(node: ast.AST) -> int | float:
+    if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+        return node.value
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        return -_evaluate(node.operand)
+    if isinstance(node, ast.BinOp) and type(node.op) in BINARY_OPS:
+        return BINARY_OPS[type(node.op)](_evaluate(node.left), _evaluate(node.right))
+    raise ValueError(
+        "Only numbers, + - * /, unary minus and parentheses are allowed")
+
+
 def calculate(db: RetailDB, expression: str) -> str:
     """Calculate the result of a mathematical expression.
 
     Args:
         expression: The mathematical expression to calculate, such as '2 + 2'. The expression can contain numbers, operators (+, -, *, /), parentheses, and spaces.
     """
-    if not all(char in "0123456789+-*/(). " for char in expression):
+    if len(expression) > MAX_EXPRESSION_CHARS:
+        raise ValueError(
+            f"Expression is too long (max {MAX_EXPRESSION_CHARS} characters)")
+    if "**" in expression:
+        raise ValueError("Exponentiation (**) is not allowed")
+    if not set(expression) <= EXPRESSION_CHARS:
         raise ValueError("Invalid characters in expression")
-    return str(round(float(eval(expression, {"__builtins__": None}, {})), 2))
+    try:
+        tree = ast.parse(expression.strip(), mode="eval")
+    except SyntaxError:
+        raise ValueError("Invalid expression") from None
+    try:
+        result = _evaluate(tree.body)
+    except ZeroDivisionError:
+        raise ValueError("Division by zero") from None
+    return str(round(float(result), 2))
 
 
 def transfer_to_human_agents(db: RetailDB, summary: str) -> str:

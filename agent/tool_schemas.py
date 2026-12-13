@@ -38,7 +38,7 @@ SEARCH_HELP_CENTER = {
         "parameters": {
             "type": "object",
             "properties": {
-                "query": {"type": "string", "description": (
+                "query": {"type": "string", "minLength": 1, "description": (
                     "The customer's question in plain English, one topic per search. "
                     "Example: 'how long do I have to return a delivered item'"
                 )},

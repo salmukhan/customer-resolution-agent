@@ -1,10 +1,10 @@
-from openai import OpenAI
+from openai_client import openai_client
 
 from evals.simulator import CustomerSimulator, is_done
 from evals.tasks import load_tasks
 
 task = load_tasks("train")[0]
-sim = CustomerSimulator(OpenAI(), task["user_scenario"]["instructions"])
+sim = CustomerSimulator(openai_client(), task["user_scenario"]["instructions"])
 
 print(f"---Task---\n{task}")
 print(f"---Instructions---\n{task["user_scenario"]["instructions"]}")

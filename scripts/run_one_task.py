@@ -2,7 +2,7 @@
 import sys
 
 from langfuse import get_client
-from openai import OpenAI
+from openai_client import openai_client
 
 from evals.run_tasks import run_task
 from evals.tasks import load_tasks
@@ -15,7 +15,7 @@ def main() -> None:
     task = next((t for t in load_tasks("train") if t["id"] == task_id), None)
     if task is None:
         sys.exit(f"Task {task_id} is not in the train split")
-    success, latencies, usage, messages = run_task(OpenAI(), load_db(), task)
+    success, latencies, usage, messages = run_task(openai_client(), load_db(), task)
     print_transcript(messages)
     print(
         f"\nSUCCESS {success} | agent turns {len(latencies)} | usage {usage}")

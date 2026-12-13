@@ -10,12 +10,29 @@ from retail.tools import TOOLS
 logger = logging.getLogger(__name__)
 
 MAX_CHARS = 1500
+TRUNCATED = "…[truncated]"
 UNAVAILABLE = (
     "Help center is unavailable right now. Answer from the policy in your "
     "instructions; if it does not cover the question, transfer to a human agent."
 )
+EMPTY_QUERY = (
+    "The query is empty. Call search_help_center again and pass the customer's "
+    "question in plain English as the query."
+)
 
 CITE_HINT = "If you use these articles in your answer, end it with: Sources: [Title 1], [Title 2]"
+
+
+def clip(text: str, limit: int = MAX_CHARS) -> str:
+    """Cut long text at the last line break within the limit and mark the cut."""
+    if len(text) <= limit:
+        return text
+    cut = text.rfind("\n", 0, limit + 1)
+    if cut <= 0:
+        cut = text.rfind(" ", 0, limit + 1)
+    if cut <= 0:
+        cut = limit
+    return f"{text[:cut].rstrip()}\n{TRUNCATED}"
 
 
 def search_help_center(db, query: str) -> str:
@@ -37,6 +54,8 @@ def search_help_center(db, query: str) -> str:
     say so or transfer to a human agent. Cite the titles you used in square
     brackets, e.g. [Return delivered order].
     """
+    if not query.strip():
+        raise ValueError(EMPTY_QUERY)
     try:
         with connect() as conn:
             titles = search_hybrid(conn, query, k=5)
@@ -44,7 +63,7 @@ def search_help_center(db, query: str) -> str:
     except (psycopg.Error, openai.APIError):
         logger.exception("help center search failed")
         return UNAVAILABLE
-    items = [{"title": t, "text": bodies[t][:MAX_CHARS]} for t in titles]
+    items = [{"title": t, "text": clip(bodies[t])} for t in titles]
     return json.dumps(
         {"articles": items, "how_to_cite": CITE_HINT},
         separators=(",", ":"),

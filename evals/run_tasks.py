@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 
 from langfuse import get_client, propagate_attributes
-from openai import OpenAI
+from openai_client import openai_client
 
 from agent.loop import MODEL, agent_turn
 from agent.approval import AutoApprove
@@ -97,7 +97,7 @@ def cost_usd(usage: dict) -> float:
 
 def task_metrics(n_tasks: int = N_TASKS) -> dict:
     """Run n train tasks in parallel, save one trace per task, return aggregate metrics."""
-    client = OpenAI()
+    client = openai_client()
     base = load_db()
     tasks = load_tasks("train")[:n_tasks]
     run_dir = new_run_dir()

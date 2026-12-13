@@ -22,7 +22,6 @@ from agent.handoff import Handoff
 
 logger = logging.getLogger(__name__)
 
-# The deployment environment is set once, for Langfuse; see render.yaml.
 IS_PRODUCTION = os.environ.get("LANGFUSE_TRACING_ENVIRONMENT") == "production"
 NO_DOCS = {"docs_url": None, "redoc_url": None, "openapi_url": None}
 
@@ -129,7 +128,6 @@ def chat(body: ChatIn, client: OpenAI = Depends(get_client)) -> ChatOut:
                              conv.usage, conv.session, DeferredApprover())
     except APIError:
         logger.exception("Model call failed in conversation %s", cid)
-        # Undo the whole turn, including tool calls it made before the failure.
         conv.turns -= 1
         del conv.messages[n_messages:]
         conv.session = session_before

@@ -4,6 +4,7 @@ from enum import Enum
 from openai import OpenAI
 from pydantic import BaseModel
 
+from config import INTENT_MODEL
 from openai_client import openai_client
 
 SAMPLE = [json.loads(line) for line in open("data/bitext_sample.jsonl")]
@@ -20,7 +21,7 @@ PROMPT = "Classify the customer support message into exactly one intent.\n\nMess
 
 def classify(client: OpenAI, text: str) -> str:
     resp = client.responses.parse(
-        model="gpt-4.1-mini",
+        model=INTENT_MODEL,
         input=PROMPT.format(text=text),
         text_format=Prediction,
     )

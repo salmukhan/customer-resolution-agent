@@ -9,7 +9,8 @@ from langfuse import get_client, propagate_attributes
 
 from agent.approval import AutoApprove
 from agent.gate import Session
-from agent.loop import MODEL, agent_turn
+from agent.loop import agent_turn
+from config import AGENT_MODEL, SIMULATOR_MODEL, cost_usd
 from evals.simulator import CustomerSimulator, is_done
 from evals.tasks import load_tasks
 from evals.traces import new_run_dir, save_summary, save_trace
@@ -21,7 +22,6 @@ N_TASKS = 20
 MAX_TURNS = 15
 WORKERS = 5
 VERBOSE = False
-PRICE_IN, PRICE_OUT = 0.4, 1.6  # USD per 1M tokens
 GREETING = "Hi! How can I help you today?"
 
 
@@ -93,10 +93,6 @@ def run_and_report(client, base, task):
     return result
 
 
-def cost_usd(usage: dict) -> float:
-    return (usage["input"] * PRICE_IN + usage["output"] * PRICE_OUT) / 1e6
-
-
 def task_metrics(n_tasks: int = N_TASKS) -> dict:
     """Run n train tasks in parallel, save one trace per task, return aggregate metrics."""
     client = openai_client()
@@ -112,7 +108,7 @@ def task_metrics(n_tasks: int = N_TASKS) -> dict:
         save_trace(run_dir, task["id"], success, usage, latencies, messages)
         successes.append(success)
         all_latencies.extend(latencies)
-        costs.append(cost_usd(usage))
+        costs.append(cost_usd(AGENT_MODEL, usage["input"], usage["output"]))
 
     summary = {
         "task_success": sum(successes) / len(successes),
@@ -120,7 +116,16 @@ def task_metrics(n_tasks: int = N_TASKS) -> dict:
         "cost_per_conversation_usd": round(sum(costs) / len(costs), 4),
     }
     failed_ids = [t["id"] for t, ok in zip(tasks, successes) if not ok]
-    save_summary(run_dir, {"model": MODEL, "n_tasks": n_tasks, **summary, "failed_ids": failed_ids})
+    save_summary(
+        run_dir,
+        {
+            "agent_model": AGENT_MODEL,
+            "simulator_model": SIMULATOR_MODEL,
+            "n_tasks": n_tasks,
+            **summary,
+            "failed_ids": failed_ids,
+        },
+    )
     print(f"traces: {run_dir}")
     get_client().flush()
     return summary

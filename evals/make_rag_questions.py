@@ -6,6 +6,7 @@ import psycopg
 from openai import OpenAI
 from pydantic import BaseModel
 
+from config import AGENT_MODEL
 from openai_client import openai_client
 
 
@@ -24,7 +25,7 @@ Document:
 
 def ask(client: OpenAI, title: str, body: str, n: int) -> list[str]:
     resp = client.responses.parse(
-        model="gpt-4.1-mini",
+        model=AGENT_MODEL,
         input=PROMPT.format(n=n, title=title, body=body),
         text_format=Questions,
     )

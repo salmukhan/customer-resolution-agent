@@ -19,10 +19,10 @@ from agent.handoff import STEP_LIMIT_REPLY, TRANSFER_TOOL, Handoff
 from agent.prompt import SYSTEM_PROMPT
 from agent.tool_schemas import AGENT_TOOL_SCHEMAS, REASON_FIELD
 from agent.tools import AGENT_TOOLS
+from config import AGENT_MODEL, chat_kwargs
 from retail.models import RetailDB
 from retail.tools import WRITE_TOOLS
 
-MODEL = "gpt-4.1-mini"
 MAX_STEPS = 10
 
 SYSTEM_MESSAGE = {"role": "system", "content": SYSTEM_PROMPT}
@@ -74,7 +74,7 @@ def agent_turn(
     for _ in range(MAX_STEPS):
         with propagate_attributes(user_id=session.user_id):
             resp = client.chat.completions.create(
-                model=MODEL,
+                **chat_kwargs(AGENT_MODEL),
                 messages=[SYSTEM_MESSAGE, *messages],
                 tools=AGENT_TOOL_SCHEMAS,
                 parallel_tool_calls=False,

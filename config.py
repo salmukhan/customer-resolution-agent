@@ -1,6 +1,6 @@
 import os
 
-AGENT_MODEL = os.getenv("AGENT_MODEL", "gpt-4.1-mini")
+AGENT_MODEL = os.getenv("AGENT_MODEL", "gpt-6-luna")
 SIMULATOR_MODEL = os.getenv("SIMULATOR_MODEL", "gpt-6.1-terra")
 RERANK_MODEL = "gpt-6-luna"
 INTENT_MODEL = "gpt-4.1-mini"

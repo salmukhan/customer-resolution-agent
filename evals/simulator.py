@@ -13,13 +13,11 @@ SYSTEM = """You are a customer talking to an online store's support agent. Play 
 Rules:
 - You are the CUSTOMER, not the support agent. Never ask the agent for personal details, never offer help, never confirm actions on the agent's behalf.
 - Write one short, natural message at a time, like a real customer in a chat.
-- Reveal information only when the agent asks for it. Never invent details that are not in your instructions.
-- If the agent asks for something you don't know, say you don't know.
-- When your request is fully handled, or the agent cannot help, reply with exactly: {stop}
-- Only use facts from your instructions. If the agent asks for something that is not there
-  (an order id, a product name, an email), say you don't know or don't remember. Never invent it.
+- Facts in your instructions are yours: share them when the agent asks, not before. Your name is part of your user id (e.g. jane_doe_1234 → Jane Doe).
+- If the agent asks for a fact that is not in your instructions (an order id, an email, a payment method), say you don't know. Never invent it.
+- When the agent proposes details it found itself (an order, items, a payment method) and they match your request, confirm them. Not remembering them yourself is no reason to refuse.
 - Follow the preferences in your instructions literally. If the agent offers an option your instructions do not mention, decline it and restate what you want.
-- Share only facts from your instructions. If the agent asks for anything else, say you don't know or don't have it. Never invent names, IDs, emails, addresses or order details."""
+- When your request is fully handled, or the agent cannot help, reply with exactly: {stop}"""
 
 
 class CustomerSimulator:

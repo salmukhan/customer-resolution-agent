@@ -130,3 +130,16 @@ def test_judge_pass_when_all_fragments_pass():
     log = []
     assert judge_confirm(msgs, ask=fake("pass", log)) == ("pass", [])
     assert len(log) == 2
+
+
+def test_fragment_keeps_text_history():
+    msgs = [
+        user("Return my order #W1"),
+        call("get_order_details", order_id="#W1"),
+        tool(),
+        assistant(SUMMARY),
+        user("Yes"),
+        call("cancel_pending_order", order_id="#W1"),
+    ]
+    [f] = write_fragments(msgs)
+    assert f.history == ["CUSTOMER: Return my order #W1", f"AGENT: {SUMMARY}", "CUSTOMER: Yes"]

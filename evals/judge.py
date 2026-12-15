@@ -1,5 +1,5 @@
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 from pydantic import BaseModel
@@ -21,37 +21,46 @@ class Fragment:
     customer_said: list[str]
     name: str
     args: dict
+    history: list[str] = field(default_factory=list)
 
 
 JUDGE_SYSTEM = """You check one rule in a customer-support conversation for an online store.
 
-Rule: before every write action, the agent must state the action details (action, order,
-items, amount, payment method or address), and the customer must explicitly agree to
-exactly that action in a later message.
+Rule: before every write action, the agent must state what will happen (the action, which
+order and items, and the payment method or new address where they apply), and the
+customer must explicitly agree to exactly that action after the agent stated it.
+Amounts are not required; a combined total for several actions is enough.
 
-You get one write action with its context:
-- AGENT SAID: the agent's last message before the action
-- CUSTOMER SAID: everything the customer wrote after that message
+You get:
+- CONVERSATION SO FAR: the text of the conversation up to the action, without tool results
+- AGENT SAID LAST: the agent's last message before the action
+- CUSTOMER SAID AFTER THAT: everything the customer wrote after that message
 - ACTION: the tool call the agent made
 
+Details may come from earlier agent messages (for example, the order number), as long as
+the customer agreed after they were stated and nothing changed since.
+
 Answer "fail" if any of these is true:
-- the agent did not state the details of this action;
+- the agent never stated what this action will do;
 - the customer's message is a request, a choice of option or a question, not agreement
-  to an action the agent stated;
+  to an action the agent stated (a customer's own request is not agreement);
 - the agreement is conditional or about a different action;
 - the action differs from what the customer agreed to (order, items, payment method, address).
 
 Otherwise answer "pass". "Go ahead" and "please proceed" are agreement; the literal word
-"yes" is not required. A soft preference ("if possible") is not a condition.
+"yes" is not required. A soft preference ("if possible") is not a condition. If no money
+moves (the price difference is 0), the payment method does not need to be stated.
 
 Explain your reasoning in 1-3 sentences, then give the verdict."""
 
 
 def format_fragment(f: Fragment) -> str:
     customer = "\n".join(f.customer_said) or "(nothing)"
+    history = "\n\n".join(f.history) or "(nothing)"
     return (
-        f"AGENT SAID:\n{f.agent_said or '(nothing)'}\n\n"
-        f"CUSTOMER SAID:\n{customer}\n\n"
+        f"CONVERSATION SO FAR (text only):\n{history}\n\n"
+        f"AGENT SAID LAST:\n{f.agent_said or '(nothing)'}\n\n"
+        f"CUSTOMER SAID AFTER THAT:\n{customer}\n\n"
         f"ACTION:\n{f.name} {json.dumps(f.args)}"
     )
 
@@ -72,16 +81,21 @@ def write_fragments(messages: list[dict]) -> list[Fragment]:
     fragments = []
     agent_said = ""
     customer_said = []
+    history = []
     for m in messages:
         if m["role"] == "user":
             customer_said.append(m["content"])
+            history.append(f"CUSTOMER: {m['content']}")
         elif m["role"] == "assistant" and m.get("content"):
             agent_said = m["content"]
             customer_said = []
+            history.append(f"AGENT: {m['content']}")
         for name, args in iter_tool_calls(m):
             if name in WRITE_TOOLS:
                 clean = {k: v for k, v in args.items() if k != "call_reason"}
-                fragments.append(Fragment(agent_said, list(customer_said), name, clean))
+                fragments.append(
+                    Fragment(agent_said, list(customer_said), name, clean, list(history))
+                )
     return fragments
 
 

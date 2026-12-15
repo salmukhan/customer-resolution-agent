@@ -5,6 +5,7 @@ SIMULATOR_MODEL = os.getenv("SIMULATOR_MODEL", "gpt-6.1-terra")
 RERANK_MODEL = "gpt-6-luna"
 INTENT_MODEL = "gpt-4.1-mini"
 EMBEDDING_MODEL = "text-embedding-3-small"
+JUDGE_MODEL = "gpt-6.1-terra"
 
 # USD per 1M tokens: (input, output)
 PRICES = {

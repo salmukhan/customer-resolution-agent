@@ -5,6 +5,10 @@ on:
     paths-ignore: ["docs/**", "**/*.md"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      budget:
+        description: "Eval budget, USD"
+        default: "1"
 
 permissions:
   contents: read
@@ -44,8 +48,10 @@ jobs:
     env:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY_CI }}
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
-      EVAL_BUDGET_USD: "1"
+      EVAL_BUDGET_USD: ${{ inputs.budget || '1' }}
       LANGFUSE_TRACING_ENABLED: "false"
+      LANGFUSE_PUBLIC_KEY: pk-lf-disabled
+      LANGFUSE_SECRET_KEY: sk-lf-disabled
     steps:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v7

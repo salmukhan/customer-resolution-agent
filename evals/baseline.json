@@ -1,0 +1,25 @@
+{
+  "run": "20261216-091508",
+  "agent_model": "gpt-6-luna",
+  "simulator_model": "gpt-6.1-terra",
+  "k": 3,
+  "pass_hat": {
+    "1": 0.743,
+    "2": 0.626,
+    "3": 0.554
+  },
+  "cost_per_conversation_usd": 0.0139,
+  "ci_task_ids": [
+    "1",
+    "2",
+    "3",
+    "10",
+    "16",
+    "34",
+    "6",
+    "11",
+    "15",
+    "24"
+  ],
+  "max_failed_runs": 7
+}

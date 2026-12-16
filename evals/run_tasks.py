@@ -105,10 +105,16 @@ def run_and_report(client, base, budget, job):
     return result
 
 
-def task_metrics(n_tasks: int = N_TASKS, k: int = 1, budget_usd: float = EVAL_BUDGET_USD) -> dict:
+def task_metrics(
+    n_tasks: int = N_TASKS,
+    k: int = 1,
+    budget_usd: float = EVAL_BUDGET_USD,
+    task_ids: list[str] | None = None,
+) -> dict:
     client = openai_client()
     base = load_db()
-    tasks = load_tasks("train")[:n_tasks]
+    tasks = load_tasks("train")
+    tasks = [t for t in tasks if str(t["id"]) in task_ids] if task_ids else tasks[:n_tasks]
     jobs = [(task, attempt) for attempt in range(k) for task in tasks]
     budget = Budget(budget_usd, EST_TASK_USD)
     budget.preflight(len(jobs))
@@ -131,6 +137,8 @@ def task_metrics(n_tasks: int = N_TASKS, k: int = 1, budget_usd: float = EVAL_BU
 
     outcomes = [ok for runs in trials.values() for ok in runs]
     summary = {
+        "agent_model": AGENT_MODEL,
+        "simulator_model": SIMULATOR_MODEL,
         "task_success": sum(outcomes) / len(outcomes),
         "p50_latency_s": round(statistics.median(all_latencies), 2) if all_latencies else None,
         "cost_per_conversation_usd": round(sum(agent_costs) / len(agent_costs), 4),
@@ -143,6 +151,7 @@ def task_metrics(n_tasks: int = N_TASKS, k: int = 1, budget_usd: float = EVAL_BU
         "flaky": flaky(trials),
         "stable_pass": stable_pass(trials),
         "budget_exceeded": budget.stopped,
+        "trials": dict(trials),
     }
     failed_ids = [task_id for task_id, runs in trials.items() if not all(runs)]
     save_summary(
@@ -150,7 +159,7 @@ def task_metrics(n_tasks: int = N_TASKS, k: int = 1, budget_usd: float = EVAL_BU
         {
             "agent_model": AGENT_MODEL,
             "simulator_model": SIMULATOR_MODEL,
-            "n_tasks": n_tasks,
+            "n_tasks": len(tasks),
             **summary,
             "failed_ids": failed_ids,
         },

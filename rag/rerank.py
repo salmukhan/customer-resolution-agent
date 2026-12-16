@@ -31,7 +31,6 @@ def rerank(conn, query: str, titles: list[str], k: int = 5) -> list[str]:
         instructions=INSTRUCTIONS,
         input=f"Question: {query}\n\nCandidates:\n{candidates}",
         text_format=Ranking,
-        temperature=0,
         name="rerank-documents",
     )
     if response.output_parsed is None:

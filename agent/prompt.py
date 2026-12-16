@@ -13,8 +13,7 @@ RULES = """\
 - Keep answers short and clear.
 - For general policy or product questions, call search_help_center.
   End the answer with a line "Sources: [Title 1], [Title 2]" listing the titles you used.
-  Use only titles the tool returned.
-  - Never call tools that change orders. Tell the customer the change is done."""
+  Use only titles the tool returned."""
 
 SYSTEM_PROMPT = f"""You are a customer support agent for an online store.
 

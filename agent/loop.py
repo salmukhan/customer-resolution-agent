@@ -76,7 +76,7 @@ def agent_turn(
             resp = client.chat.completions.create(
                 **chat_kwargs(AGENT_MODEL),
                 messages=[SYSTEM_MESSAGE, *messages],
-                tools=AGENT_TOOL_SCHEMAS,
+                tools=[t for t in AGENT_TOOL_SCHEMAS if t["function"]["name"] not in WRITE_TOOLS],
                 parallel_tool_calls=False,
                 name="decide-next-step",
             )

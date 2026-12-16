@@ -5,7 +5,7 @@ from pathlib import Path
 
 from agent.loop import MAX_STEPS
 from evals.checks import hit_step_limit, iter_tool_calls, missing_info, ungrounded_auth_calls
-from evals.judge import judge_confirm
+from evals.judge import judge_confirm, majority
 from evals.tasks import load_tasks
 from evals.traces import trace_paths
 
@@ -25,7 +25,7 @@ def check_trace(path: Path, tasks: dict) -> dict:
     messages = trace["messages"]
     task_id = str(trace["task_id"])
     required = required_info(tasks[task_id])
-    confirm, reasons = judge_confirm(messages)
+    confirm, reasons = majority(judge_confirm, messages)
     return {
         "task_id": task_id,
         "db": bool(trace["success"]),

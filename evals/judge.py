@@ -1,4 +1,5 @@
 import json
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -112,3 +113,17 @@ def judge_confirm(messages: list[dict], ask=ask_judge) -> tuple[str, list[str]]:
         if verdict.verdict == "fail":
             reasons.append(verdict.reasoning)
     return ("fail", reasons) if reasons else ("pass", [])
+
+
+def majority(judge, messages: list[dict], n: int = 3) -> tuple[str, list[str]]:
+    need = n // 2 + 1
+    votes = Counter()
+    reasons = {}
+    for _ in range(n):
+        verdict, why = judge(messages)
+        votes[verdict] += 1
+        reasons.setdefault(verdict, why)
+        if votes[verdict] == need:
+            return verdict, reasons[verdict]
+    verdict = votes.most_common(1)[0][0]
+    return verdict, reasons[verdict]

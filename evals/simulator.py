@@ -2,7 +2,7 @@ import json
 
 from langfuse.openai import OpenAI
 
-from config import SIMULATOR_MODEL, chat_kwargs
+from config import SIMULATOR_MODEL, chat_kwargs, cost_usd
 
 STOP = "###STOP###"
 
@@ -24,6 +24,7 @@ class CustomerSimulator:
     def __init__(self, client: OpenAI, instructions: dict, model: str = SIMULATOR_MODEL):
         self.client = client
         self.model = model
+        self.usd = 0.0
         self.messages = [
             {
                 "role": "system",
@@ -39,6 +40,9 @@ class CustomerSimulator:
             **chat_kwargs(self.model),
             messages=self.messages,
             name="simulate-customer-reply",
+        )
+        self.usd += cost_usd(
+            self.model, response.usage.prompt_tokens, response.usage.completion_tokens
         )
         content = response.choices[0].message.content
         self.messages.append({"role": "assistant", "content": content})

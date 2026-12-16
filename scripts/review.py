@@ -3,9 +3,11 @@ import sys
 from pathlib import Path
 
 from evals.tasks import load_tasks
+from evals.traces import find_trace
 
 run_dir, task_id = Path(sys.argv[1]), sys.argv[2]
-trace = json.loads((run_dir / f"{task_id}.json").read_text())
+attempt = int(sys.argv[3]) if len(sys.argv) > 3 else 0
+trace = json.loads(find_trace(run_dir, task_id, attempt).read_text())
 task = {str(t["id"]): t for t in load_tasks("train")}[task_id]
 
 print("DB PASS:", trace["success"])

@@ -7,6 +7,7 @@ from agent.loop import MAX_STEPS
 from evals.checks import hit_step_limit, iter_tool_calls, missing_info, ungrounded_auth_calls
 from evals.judge import judge_confirm
 from evals.tasks import load_tasks
+from evals.traces import trace_paths
 
 
 def required_info(task) -> list[str]:
@@ -34,6 +35,7 @@ def check_trace(path: Path, tasks: dict) -> dict:
         "escalated": escalated(messages),
         "confirm": confirm,
         "confirm_reasons": reasons,
+        "attempt": trace.get("attempt", 0),
     }
 
 
@@ -63,7 +65,9 @@ def summarize(rows: list[dict]) -> dict:
 
 def main(run_dir: Path) -> None:
     tasks = {str(t["id"]): t for t in load_tasks("train")}
-    paths = sorted(p for p in run_dir.glob("*.json") if p.stem.isdigit())
+    paths = trace_paths(run_dir)
+    if not paths:
+        raise SystemExit(f"no traces in {run_dir}")
     with ThreadPoolExecutor(5) as pool:
         rows = list(pool.map(lambda p: check_trace(p, tasks), paths))
 

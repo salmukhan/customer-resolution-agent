@@ -6,6 +6,8 @@ RERANK_MODEL = "gpt-6-luna"
 INTENT_MODEL = "gpt-4.1-mini"
 EMBEDDING_MODEL = "text-embedding-3-small"
 JUDGE_MODEL = "gpt-6.1-terra"
+EVAL_BUDGET_USD = float(os.getenv("EVAL_BUDGET_USD", "5"))
+EST_TASK_USD = 0.05
 
 # USD per 1M tokens: (input, output)
 PRICES = {

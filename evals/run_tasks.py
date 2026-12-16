@@ -1,7 +1,9 @@
+import argparse
 import statistics
 import sys
 import time
 import uuid
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 
@@ -10,7 +12,9 @@ from langfuse import get_client, propagate_attributes
 from agent.approval import AutoApprove
 from agent.gate import Session
 from agent.loop import agent_turn
-from config import AGENT_MODEL, SIMULATOR_MODEL, cost_usd
+from config import AGENT_MODEL, EST_TASK_USD, EVAL_BUDGET_USD, SIMULATOR_MODEL, cost_usd
+from evals.budget import Budget, BudgetExceeded
+from evals.passk import flaky, pass_hat_k, stable_pass
 from evals.simulator import CustomerSimulator, is_done
 from evals.tasks import load_tasks
 from evals.traces import new_run_dir, save_summary, save_trace
@@ -79,43 +83,68 @@ def run_task(client, base, task):
     success = db_hash(db) == db_hash(gold)
     if not success and VERBOSE:
         diff_dbs(db, gold)
-    return success, latencies, usage, messages
+    return success, latencies, usage, messages, sim.usd
 
 
-def run_and_report(client, base, task):
-    """Run one task in a worker thread; never let one failure kill the whole run."""
+def run_and_report(client, base, budget, job):
+    """Run one attempt in a worker thread; never let one failure kill the whole run."""
+    task, attempt = job
+    if not budget.try_reserve():
+        return None
+    actual = EST_TASK_USD
     try:
         result = run_task(client, base, task)
+        usage, sim_usd = result[2], result[4]
+        actual = cost_usd(AGENT_MODEL, usage["input"], usage["output"]) + sim_usd
     except Exception as e:
-        print(f"{task['id']}: ERROR {e}", flush=True)
-        return False, [], {"input": 0, "output": 0}, [{"role": "error", "content": str(e)}]
-    print(f"{task['id']}: {'✅' if result[0] else '❌'}", flush=True)
+        print(f"{task['id']}#{attempt}: ERROR {e}", flush=True)
+        return False, [], {"input": 0, "output": 0}, [{"role": "error", "content": str(e)}], 0.0
+    finally:
+        budget.settle(actual)
+    print(f"{task['id']}#{attempt}: {'✅' if result[0] else '❌'}", flush=True)
     return result
 
 
-def task_metrics(n_tasks: int = N_TASKS) -> dict:
-    """Run n train tasks in parallel, save one trace per task, return aggregate metrics."""
+def task_metrics(n_tasks: int = N_TASKS, k: int = 1, budget_usd: float = EVAL_BUDGET_USD) -> dict:
     client = openai_client()
     base = load_db()
     tasks = load_tasks("train")[:n_tasks]
+    jobs = [(task, attempt) for attempt in range(k) for task in tasks]
+    budget = Budget(budget_usd, EST_TASK_USD)
+    budget.preflight(len(jobs))
     run_dir = new_run_dir()
 
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        results = list(pool.map(partial(run_and_report, client, base), tasks))
+        results = list(pool.map(partial(run_and_report, client, base, budget), jobs))
 
-    successes, all_latencies, costs = [], [], []
-    for task, (success, latencies, usage, messages) in zip(tasks, results, strict=True):
-        save_trace(run_dir, task["id"], success, usage, latencies, messages)
-        successes.append(success)
+    trials = defaultdict(list)
+    all_latencies, agent_costs, sim_costs = [], [], []
+    for (task, attempt), result in zip(jobs, results, strict=True):
+        if result is None:
+            continue
+        success, latencies, usage, messages, sim_usd = result
+        save_trace(run_dir, task["id"], success, usage, latencies, messages, attempt=attempt)
+        trials[task["id"]].append(success)
         all_latencies.extend(latencies)
-        costs.append(cost_usd(AGENT_MODEL, usage["input"], usage["output"]))
+        agent_costs.append(cost_usd(AGENT_MODEL, usage["input"], usage["output"]))
+        sim_costs.append(sim_usd)
 
+    outcomes = [ok for runs in trials.values() for ok in runs]
     summary = {
-        "task_success": sum(successes) / len(successes),
+        "task_success": sum(outcomes) / len(outcomes),
         "p50_latency_s": round(statistics.median(all_latencies), 2) if all_latencies else None,
-        "cost_per_conversation_usd": round(sum(costs) / len(costs), 4),
+        "cost_per_conversation_usd": round(sum(agent_costs) / len(agent_costs), 4),
+        "sim_cost_per_conversation_usd": round(sum(sim_costs) / len(sim_costs), 4),
+        "total_cost_usd": round(budget.spent, 4),
+        "k": k,
+        "pass_hat": None
+        if budget.stopped
+        else {i: round(pass_hat_k(trials, i), 3) for i in range(1, k + 1)},
+        "flaky": flaky(trials),
+        "stable_pass": stable_pass(trials),
+        "budget_exceeded": budget.stopped,
     }
-    failed_ids = [t["id"] for t, ok in zip(tasks, successes) if not ok]
+    failed_ids = [task_id for task_id, runs in trials.items() if not all(runs)]
     save_summary(
         run_dir,
         {
@@ -132,4 +161,16 @@ def task_metrics(n_tasks: int = N_TASKS) -> dict:
 
 
 if __name__ == "__main__":
-    print(task_metrics(int(sys.argv[1]) if len(sys.argv) > 1 else N_TASKS))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("n", type=int, nargs="?", default=N_TASKS)
+    parser.add_argument("--k", type=int, default=1)
+    parser.add_argument("--budget", type=float, default=EVAL_BUDGET_USD)
+    args = parser.parse_args()
+    try:
+        summary = task_metrics(args.n, args.k, args.budget)
+    except BudgetExceeded as e:
+        print(e)
+        sys.exit(2)
+    print(summary)
+    if summary["budget_exceeded"]:
+        sys.exit(2)

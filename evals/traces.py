@@ -21,6 +21,7 @@ def save_trace(
     usage: dict,
     latencies: list[float],
     messages: list[dict],
+    attempt: int = 0,
 ) -> None:
     """One readable JSON file per task: result + full transcript."""
     data = {
@@ -29,8 +30,11 @@ def save_trace(
         "usage": usage,
         "latencies": latencies,
         "messages": messages,
+        "attempt": attempt,
     }
-    (run_dir / f"{task_id}.json").write_text(json.dumps(data, indent=2, ensure_ascii=False))
+    (run_dir / f"{task_id}-{attempt}.json").write_text(
+        json.dumps(data, indent=2, ensure_ascii=False)
+    )
 
 
 def save_summary(run_dir: Path, summary: dict) -> None:
@@ -52,3 +56,16 @@ def print_transcript(messages: list[dict]) -> None:
                 print(f"       why: {reason}")
         elif m["role"] == "tool":
             print(f"       -> {m['content'][:200]}")
+
+
+def trace_paths(run_dir: Path) -> list[Path]:
+    return sorted(p for p in run_dir.glob("*.json") if p.stem.split("-")[0].isdigit())
+
+
+def find_trace(run_dir: Path, task_id: str, attempt: int = 0) -> Path:
+    names = [f"{task_id}-{attempt}.json"] + ([f"{task_id}.json"] if attempt == 0 else [])
+    for name in names:
+        path = run_dir / name
+        if path.exists():
+            return path
+    raise FileNotFoundError(f"no trace for task {task_id} attempt {attempt} in {run_dir}")

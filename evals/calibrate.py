@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from evals.judge import judge_confirm
+from evals.traces import find_trace
 
 ROOT = Path(__file__).resolve().parents[1]
 LABELS = ROOT / "data" / "judge_labels.csv"
@@ -32,7 +33,7 @@ def calibration_metrics(pairs: list[tuple[str, str]]) -> dict:
 
 
 def judge_trace(run_dir: Path, task_id: str) -> tuple[str, list[str]]:
-    trace = json.loads((run_dir / f"{task_id}.json").read_text())
+    trace = json.loads(find_trace(run_dir, task_id).read_text())
     return judge_confirm(trace["messages"])
 
 

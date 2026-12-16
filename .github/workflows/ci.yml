@@ -1,0 +1,62 @@
+name: ci
+
+on:
+  push:
+    paths-ignore: ["docs/**", "**/*.md"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run python -m pytest tests/ -q
+
+  evals:
+    needs: tests
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: evals
+      cancel-in-progress: true
+    services:
+      db:
+        image: pgvector/pgvector:pg18-trixie
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY_CI }}
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      EVAL_BUDGET_USD: "1"
+      LANGFUSE_TRACING_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync
+      - run: psql "$DATABASE_URL" -f db/init.sql
+      - run: uv run python -m corpus.build_corpus
+      - run: uv run python -m rag.index
+      - run: uv run python -m evals.regression
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-runs
+          path: runs/
+          if-no-files-found: ignore

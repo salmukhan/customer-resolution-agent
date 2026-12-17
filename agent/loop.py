@@ -72,13 +72,14 @@ def agent_turn(
     """Call tools until the model replies with text. Appends every message to `messages`."""
     langfuse = get_client()
     langfuse.update_current_span(input=last_customer_message(messages))
-    for _ in range(MAX_STEPS):
+    counter = 0
+    while counter < MAX_STEPS:
         with propagate_attributes(user_id=session.user_id):
             resp = client.chat.completions.create(
                 **chat_kwargs(AGENT_MODEL),
                 messages=[SYSTEM_MESSAGE, *messages],
                 tools=AGENT_TOOL_SCHEMAS,
-                parallel_tool_calls=False,
+                parallel_tool_calls=True,
                 name="decide-next-step",
             )
             counts = usage_counts(resp.usage)
@@ -109,7 +110,14 @@ def agent_turn(
                     ],
                 }
             )
+            counter += 1
+            rejected = reject_batched_writes(msg.tool_calls)
             for call in msg.tool_calls:
+                if call.id in rejected:
+                    messages.append(
+                        {"role": "tool", "tool_call_id": call.id, "content": rejected[call.id]}
+                    )
+                    continue
                 name = call.function.name
                 with langfuse.start_as_current_observation(
                     as_type="tool", name=name, metadata={"tool_call_id": call.id}
@@ -191,3 +199,17 @@ def resume(
         )
         messages.append({"role": "assistant", "content": FALLBACK_REPLY})
         return FALLBACK_REPLY
+
+
+SOLO_TOOLS = {*WRITE_TOOLS, TRANSFER_TOOL}
+SOLO_ERROR = "Error: {name} must be called alone. Call it again by itself in the next step."
+
+
+def reject_batched_writes(calls: list) -> dict[str, str]:
+    if len(calls) < 2:
+        return {}
+    res = {}
+    for call in calls:
+        if call.function.name in SOLO_TOOLS:
+            res[call.id] = SOLO_ERROR.format(name=call.function.name)
+    return res

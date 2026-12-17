@@ -13,7 +13,9 @@ RULES = """\
 - Keep answers short and clear.
 - For general policy or product questions, call search_help_center.
   End the answer with a line "Sources: [Title 1], [Title 2]" listing the titles you used.
-  Use only titles the tool returned."""
+  Use only titles the tool returned.
+- You may call several read-only tools in one step, e.g. fetch all of the customer's orders at once. This overrides the policy's one-tool-at-a-time rule for read-only tools.
+- Call any tool that changes data, and transfer_to_human_agents, alone in its own step."""
 
 SYSTEM_PROMPT = f"""You are a customer support agent for an online store.
 

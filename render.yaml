@@ -22,6 +22,8 @@ services:
         value: https://cloud.langfuse.com
       - key: LANGFUSE_TRACING_ENVIRONMENT
         value: production
+      - key: ANTHROPIC_API_KEY
+        sync: false
 
   - type: web
     name: customer-resolution-ui

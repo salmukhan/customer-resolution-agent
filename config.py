@@ -10,6 +10,9 @@ JUDGE_MODEL = "gpt-6.1-terra"
 EVAL_BUDGET_USD = float(os.getenv("EVAL_BUDGET_USD", "5"))
 EST_TASK_USD = 0.02
 
+FALLBACK_MODEL = "claude-haiku-5-5"
+FORCE_FALLBACK = os.getenv("FORCE_FALLBACK") == "1"
+
 
 class Price(NamedTuple):
     input: float
@@ -25,6 +28,7 @@ PRICES = {
     "gpt-6-luna": Price(0.10, 0.50, cached=0.01, write=0.125),
     "gpt-6.1-terra": Price(1.00, 5.00, cached=0.05, write=1.25),
     "text-embedding-3-small": Price(0.02, 0.0, cached=0.02, write=0.02),
+    "claude-haiku-5-5": Price(0.10, 0.50, cached=0.10, write=0.10),
 }
 MODEL_KWARGS = {
     "gpt-6-luna": {"reasoning_effort": "none"},

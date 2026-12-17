@@ -14,13 +14,14 @@ from agent.approval import (
     PendingCall,
     run_write,
 )
+from agent.fallback import call_with_fallback
 from agent.gate import AUTH_TOOLS, AccessDenied, Session, check_access
 from agent.handoff import STEP_LIMIT_REPLY, TRANSFER_TOOL, Handoff
 from agent.prompt import SYSTEM_PROMPT
 from agent.tool_schemas import AGENT_TOOL_SCHEMAS, REASON_FIELD
 from agent.tools import AGENT_TOOLS
-from config import AGENT_MODEL, chat_kwargs
-from openai_client import usage_counts
+from config import AGENT_MODEL, FALLBACK_MODEL, FORCE_FALLBACK, chat_kwargs
+from openai_client import anthropic_compat_client, usage_counts
 from retail.models import RetailDB
 from retail.tools import WRITE_TOOLS
 
@@ -75,13 +76,21 @@ def agent_turn(
     counter = 0
     while counter < MAX_STEPS:
         with propagate_attributes(user_id=session.user_id):
-            resp = client.chat.completions.create(
-                **chat_kwargs(AGENT_MODEL),
+            request = dict(
                 messages=[SYSTEM_MESSAGE, *messages],
                 tools=AGENT_TOOL_SCHEMAS,
                 parallel_tool_calls=True,
                 name="decide-next-step",
             )
+            resp, provider = call_with_fallback(
+                lambda: client.chat.completions.create(**chat_kwargs(AGENT_MODEL), **request),
+                lambda: anthropic_compat_client().chat.completions.create(
+                    **chat_kwargs(FALLBACK_MODEL), **request
+                ),
+                force_fallback=FORCE_FALLBACK,
+            )
+            if provider == "fallback":
+                usage["fallback_calls"] = usage.get("fallback_calls", 0) + 1
             counts = usage_counts(resp.usage)
             usage["input"] += counts["input_tokens"]
             usage["output"] += counts["output_tokens"]

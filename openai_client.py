@@ -1,5 +1,6 @@
 """The one place where OpenAI clients are configured."""
 
+import os
 from functools import cache
 
 from langfuse.openai import OpenAI
@@ -11,6 +12,16 @@ MAX_RETRIES = 1
 @cache
 def openai_client() -> OpenAI:
     return OpenAI(timeout=TIMEOUT_S, max_retries=MAX_RETRIES)
+
+
+@cache
+def anthropic_compat_client() -> OpenAI:
+    return OpenAI(
+        api_key=os.environ["ANTHROPIC_API_KEY"],
+        base_url="https://api.anthropic.com/v1/",
+        timeout=20,
+        max_retries=1,
+    )
 
 
 def usage_counts(usage) -> dict:

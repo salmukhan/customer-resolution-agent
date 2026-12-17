@@ -13,7 +13,7 @@ from retail.db import load_db
 
 def main() -> None:
     messages = [{"role": "user", "content": sys.argv[1]}]
-    usage = {"input": 0, "output": 0}
+    usage = {"input": 0, "output": 0, "cached": 0, "cache_write": 0}
     reply = agent_turn(openai_client(), messages, load_db(), usage, Session(), ConsoleApprover())
 
     for m in messages:

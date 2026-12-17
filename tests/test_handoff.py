@@ -14,7 +14,7 @@ def db():
 
 
 def usage():
-    return {"input": 0, "output": 0}
+    return {"input": 0, "output": 0, "cached": 0, "cache_write": 0}
 
 
 def test_transfer_tool_creates_handoff(db):

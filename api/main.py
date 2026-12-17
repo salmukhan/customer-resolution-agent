@@ -53,7 +53,9 @@ class Conversation:
     db: RetailDB
     session: Session = field(default_factory=Session)
     messages: list[dict] = field(default_factory=list)
-    usage: dict = field(default_factory=lambda: {"input": 0, "output": 0})
+    usage: dict = field(
+        default_factory=lambda: {"input": 0, "output": 0, "cached": 0, "cache_write": 0}
+    )
     turns: int = 0
 
 

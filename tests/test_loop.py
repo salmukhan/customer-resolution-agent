@@ -44,7 +44,7 @@ def api():
 
 
 def new_usage() -> dict:
-    return {"input": 0, "output": 0}
+    return {"input": 0, "output": 0, "cached": 0, "cache_write": 0}
 
 
 def customer(content: str) -> list[dict]:

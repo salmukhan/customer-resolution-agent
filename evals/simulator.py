@@ -3,6 +3,7 @@ import json
 from langfuse.openai import OpenAI
 
 from config import SIMULATOR_MODEL, chat_kwargs, cost_usd
+from openai_client import usage_counts
 
 STOP = "###STOP###"
 
@@ -43,9 +44,7 @@ class CustomerSimulator:
             messages=self.messages,
             name="simulate-customer-reply",
         )
-        self.usd += cost_usd(
-            self.model, response.usage.prompt_tokens, response.usage.completion_tokens
-        )
+        self.usd += cost_usd(self.model, **usage_counts(response.usage))
         content = response.choices[0].message.content
         self.messages.append({"role": "assistant", "content": content})
         return content

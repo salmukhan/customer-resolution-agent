@@ -40,7 +40,14 @@ def retrieved_titles(messages: list[dict]) -> set[str]:
 
 def check(client, db, question: dict) -> dict:
     messages = [{"role": "user", "content": question["question"]}]
-    reply = agent_turn(client, messages, db, {"input": 0, "output": 0}, Session(), AutoApprove())
+    reply = agent_turn(
+        client,
+        messages,
+        db,
+        {"input": 0, "output": 0, "cached": 0, "cache_write": 0},
+        Session(),
+        AutoApprove(),
+    )
     retrieved = retrieved_titles(messages)
     cited = set(CITATION.findall(reply))
     return {

@@ -20,6 +20,7 @@ from agent.prompt import SYSTEM_PROMPT
 from agent.tool_schemas import AGENT_TOOL_SCHEMAS, REASON_FIELD
 from agent.tools import AGENT_TOOLS
 from config import AGENT_MODEL, chat_kwargs
+from openai_client import usage_counts
 from retail.models import RetailDB
 from retail.tools import WRITE_TOOLS
 
@@ -80,8 +81,11 @@ def agent_turn(
                 parallel_tool_calls=False,
                 name="decide-next-step",
             )
-            usage["input"] += resp.usage.prompt_tokens
-            usage["output"] += resp.usage.completion_tokens
+            counts = usage_counts(resp.usage)
+            usage["input"] += counts["input_tokens"]
+            usage["output"] += counts["output_tokens"]
+            usage["cached"] += counts["cached_tokens"]
+            usage["cache_write"] += counts["cache_write_tokens"]
             msg = resp.choices[0].message
 
             if not msg.tool_calls:

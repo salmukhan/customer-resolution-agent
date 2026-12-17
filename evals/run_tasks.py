@@ -57,7 +57,7 @@ def run_task(client, base, task):
     session = Session()
     sim = CustomerSimulator(client, task["user_scenario"]["instructions"])
     messages = [{"role": "assistant", "content": GREETING}]
-    usage = {"input": 0, "output": 0}
+    usage = {"input": 0, "output": 0, "cached": 0, "cache_write": 0}
     latencies = []
     agent_msg = GREETING
     with propagate_attributes(
@@ -95,10 +95,25 @@ def run_and_report(client, base, budget, job):
     try:
         result = run_task(client, base, task)
         usage, sim_usd = result[2], result[4]
-        actual = cost_usd(AGENT_MODEL, usage["input"], usage["output"]) + sim_usd
+        actual = (
+            cost_usd(
+                AGENT_MODEL,
+                usage["input"],
+                usage["output"],
+                usage.get("cached", 0),
+                usage.get("cache_write", 0),
+            )
+            + sim_usd
+        )
     except Exception as e:
         print(f"{task['id']}#{attempt}: ERROR {e}", flush=True)
-        return False, [], {"input": 0, "output": 0}, [{"role": "error", "content": str(e)}], 0.0
+        return (
+            False,
+            [],
+            {"input": 0, "output": 0, "cached": 0, "cache_write": 0},
+            [{"role": "error", "content": str(e)}],
+            0.0,
+        )
     finally:
         budget.settle(actual)
     print(f"{task['id']}#{attempt}: {'✅' if result[0] else '❌'}", flush=True)
@@ -132,7 +147,15 @@ def task_metrics(
         save_trace(run_dir, task["id"], success, usage, latencies, messages, attempt=attempt)
         trials[task["id"]].append(success)
         all_latencies.extend(latencies)
-        agent_costs.append(cost_usd(AGENT_MODEL, usage["input"], usage["output"]))
+        agent_costs.append(
+            cost_usd(
+                AGENT_MODEL,
+                usage["input"],
+                usage["output"],
+                usage.get("cached", 0),
+                usage.get("cache_write", 0),
+            )
+        )
         sim_costs.append(sim_usd)
 
     outcomes = [ok for runs in trials.values() for ok in runs]

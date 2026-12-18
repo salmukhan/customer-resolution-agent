@@ -30,7 +30,7 @@ def pending(db):
     order = next(o for o in db.orders.values() if o.status == "pending")
     args = {"order_id": order.order_id, "reason": "no longer needed"}
     proposal = Proposal("cancel_pending_order", args, turn=0)
-    return order.order_id, args, Session(user_id=order.user_id, proposal=proposal)
+    return order.order_id, args, Session(user_id=order.user_id, proposals=(proposal,))
 
 
 @pytest.fixture

@@ -343,3 +343,31 @@ def test_model_cannot_confirm_its_own_proposal(db, pending):
         text("Done."),
     )
     assert db.orders[order_id].status == "pending"
+
+
+def test_two_proposals_in_one_turn_can_both_be_confirmed(db):
+    owner = next(
+        u for u in db.users.values() if sum(db.orders[o].status == "pending" for o in u.orders) >= 2
+    )
+    a, b = [o for o in owner.orders if db.orders[o].status == "pending"][:2]
+    session, messages = Session(user_id=owner.user_id), []
+    turn(
+        db,
+        session,
+        messages,
+        "Please cancel both of my pending orders",
+        tool_call("c1", "cancel_pending_order", cancel(a)),
+        tool_call("c2", "cancel_pending_order", cancel(b)),
+        text("This will cancel both orders. Do you confirm?"),
+    )
+    turn(
+        db,
+        session,
+        messages,
+        "Yes, both",
+        tool_call("c3", "cancel_pending_order", cancel(a)),
+        tool_call("c4", "cancel_pending_order", cancel(b)),
+        text("Both are cancelled."),
+    )
+    assert db.orders[a].status == "cancelled"
+    assert db.orders[b].status == "cancelled"

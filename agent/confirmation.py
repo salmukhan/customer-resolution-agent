@@ -32,3 +32,10 @@ def propose(tool: str, args: dict, db: RetailDB, turn: int) -> tuple[Proposal, s
     preview = preview_change(tool, args, db)
     proposal = Proposal(tool, args, turn)
     return (proposal, CONFIRM_FIRST.format(preview=preview, tool=tool))
+
+
+def find_confirmed(
+    proposals: tuple[Proposal, ...], tool: str, args: dict, turn: int
+) -> Proposal | None:
+    """The proposal this call confirms, if any."""
+    return next((p for p in proposals if is_confirmed(p, tool, args, turn)), None)

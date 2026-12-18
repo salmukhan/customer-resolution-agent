@@ -29,7 +29,7 @@ class Session:
     user_id: str | None = None
     pending: PendingCall | None = None
     handoff: Handoff | None = None
-    proposal: Proposal | None = None
+    proposals: tuple[Proposal, ...] = ()
     turn: int = 0
 
     def authenticate(self, user_id: str) -> None:

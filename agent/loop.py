@@ -14,7 +14,7 @@ from agent.approval import (
     PendingCall,
     run_write,
 )
-from agent.confirmation import is_confirmed, propose
+from agent.confirmation import find_confirmed, propose
 from agent.fallback import call_with_fallback
 from agent.gate import AUTH_TOOLS, AccessDenied, Session, check_access, check_grounded
 from agent.handoff import STEP_LIMIT_REPLY, TRANSFER_TOOL, Handoff
@@ -54,11 +54,12 @@ def run_tool(
         check_grounded(args, customer_text)
     if name not in WRITE_TOOLS:
         raw = AGENT_TOOLS[name](db, **args)
-    elif is_confirmed(session.proposal, name, args, session.turn):
-        session.proposal = None
+    elif confirmed := find_confirmed(session.proposals, name, args, session.turn):
+        session.proposals = tuple(p for p in session.proposals if p is not confirmed)
         raw = run_write(name, args, db, approver)
     else:
-        session.proposal, raw = propose(name, args, db, session.turn)
+        proposal, raw = propose(name, args, db, session.turn)
+        session.proposals = (*session.proposals, proposal)
     if name in AUTH_TOOLS:
         session.authenticate(raw)
     if name == TRANSFER_TOOL:

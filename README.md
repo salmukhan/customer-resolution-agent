@@ -148,7 +148,7 @@ Custom evals based on τ-bench (retail), 20 train tasks, customer simulator gpt-
 
 | Config | Run 1 | Run 2 | Mean | p50 agent turn | $/conversation |
 |---|---|---|---|---|---|
-| Baseline (Day 20): no policy, no search | 70% | 70% | 70% | 3.3 s | 0.020 |
+| Baseline: no policy, no search | 70% | 70% | 70% | 3.3 s | 0.020 |
 | Policy in prompt + `search_help_center` | 55% | 70% | 62.5% | 3.0 s | 0.032 |
 
 - Run-to-run spread (55–70%) is larger than the difference to the baseline: with n = 20 (one task = 5 pp) there is no measurable change in task success.
@@ -253,7 +253,7 @@ Custom evals based on τ-bench (retail), 20 train tasks, writes approved by `Aut
 
 | Config | Run 1 | Run 2 | Gate denials | Handoffs | p50 agent turn | $/conversation |
 |---|---|---|---|---|---|---|
-| Baseline (Day 20): no policy, no search | 70% | 70% | — | — | 3.3 s | 0.020 |
+| Baseline: no policy, no search | 70% | 70% | — | — | 3.3 s | 0.020 |
 | Policy in prompt + `search_help_center` | 55% | 70% | — | — | 3.0 s | 0.032 |
 | **+ safety layers** | **75%** | **75%** | 0 / 40 | 2 / 40 | 2.9 s | 0.030 |
 
@@ -309,7 +309,7 @@ Langfuse Cloud (EU), Python SDK v5 (OpenTelemetry-based). Without Langfuse keys 
 - **Eval traces vs Langfuse:** `runs/` JSON files are offline per-task artifacts for error analysis; Langfuse shows live conversations with sessions, cost and latency.
 - **Privacy:** inputs contain names, emails and addresses. The data here is synthetic (τ-bench); real customers would need PII masking before going live.
 
-**Production check (Day 25).** Two conversations from a phone on the deployed demo: an approved cancellation (status `cancelled`, refund to the original card in the preview), a rejected one (status stays `pending`), and a policy question answered with citations from the Render database.
+**Production check (13 Dec 2026).** Two conversations from a phone on the deployed demo: an approved cancellation (status `cancelled`, refund to the original card in the preview), a rejected one (status stays `pending`), and a policy question answered with citations from the Render database.
 - Known issue: after a rejected action and a policy question, the agent asked the already identified customer to authenticate again. This is model behavior, not the gate; it goes into error analysis.
 
 ## Deployment

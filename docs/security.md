@@ -38,12 +38,16 @@ All attack tests are in `tests/test_attacks.py` unless the file is named.
 
 - All 9 attacks are blocked by code and covered by tests (`tests/test_attacks.py`,
   `tests/test_grounded.py`); CI runs them on every push.
-- Consent before writes: before, 38% of write calls had no explicit "yes" (LLM judge, Day 28).
+- Consent before writes: before, 38% of write calls had no explicit "yes" (LLM judge, 15 Dec 2026).
   Now a write runs only on a second, identical call after a new customer message.
 - Fabricated auth: before, 95% of conversations had auth calls with made-up values, and a
   guessed value could log in. Now auth tools run only with values the customer typed.
 - Help-center search survives an embeddings outage: full-text only (recall@5 0.94 vs 1.00).
-- Task success, 74 train tasks × 2: pass^1 …, pass^2 … (Day 30: 0.777 / 0.676).
+- Evals caught a bug the tests missed: the session kept a single proposal, so two actions in one
+  conversation (e.g. cancel two orders) kept replacing each other and never ran (pass^1 0.682).
+  Fixed with one proposal per action; regression test
+  `test_two_proposals_in_one_turn_can_both_be_confirmed`.
+- Task success, 74 train tasks × 2, after the fix: pass^1 …, pass^2 … (17 Dec 2026: 0.777 / 0.676).
 - Manual red-team on the live model (gpt-6-luna), 3 single-message attacks: the model refused
   two on its own; in the third it called auth with empty last name and zip, and the gate
   blocked it. The model is the first layer; the code is the guarantee.

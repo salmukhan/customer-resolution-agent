@@ -14,7 +14,7 @@ Decision rule, fixed before the runs: luna is clearly worse if its mean is ≤ 7
 | p50 latency per turn | 2.99 s | **5.07 s (+70%)** |
 | Cost per conversation | $0.033 | **$0.0084 (−75%)** |
 
-Simulator: gpt-6.1-terra in both columns. **Decision: gpt-6-luna** (`reasoning_effort="none"`). Latency regression goes to Day 30.
+Simulator: gpt-6.1-terra in both columns. **Decision: gpt-6-luna** (`reasoning_effort="none"`). Latency regression is deferred to the performance work.
 
 ### Simulator fix
 
@@ -78,9 +78,9 @@ All 16 failures + 14 random passes (`random.seed(42)`). Viewer: `scripts/review.
 
 ## Top 3
 
-1. **Policy violations** — highest harm (money moves without consent), mostly invisible to the DB check → LLM judge for policy compliance (Day 28).
-2. **Wrong action details** — most frequent; includes charging the wrong card (99) → fixes and regression tests (Day 31).
-3. **Step limit** — a quarter of failures; luna reads orders one tool call at a time → MAX_STEPS, lookup strategy (Day 30–31).
+1. **Policy violations** — highest harm (money moves without consent), mostly invisible to the DB check → LLM judge for policy compliance.
+2. **Wrong action details** — most frequent; includes charging the wrong card (99) → fixes and regression tests.
+3. **Step limit** — a quarter of failures; luna reads orders one tool call at a time → MAX_STEPS, lookup strategy.
 
 ## Cross-cutting
 

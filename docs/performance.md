@@ -1,4 +1,4 @@
-# Performance & cost — Day 30
+# Performance & cost — 17 Dec 2026
 
 Custom evals based on τ-bench (retail), 74 train tasks. Agent `gpt-6-luna`, simulator `gpt-6.1-terra`.
 
@@ -8,11 +8,11 @@ Custom evals based on τ-bench (retail), 74 train tasks. Agent `gpt-6-luna`, sim
   and overstated agent cost ~5× ($0.0094 → real $0.0017 per conversation).
 - Goal (−50% agent $ per resolved conversation at pass^1 ≥ 0.70) not met: $0.0023 → $0.0023.
   The cheap lever was already in place. The biggest measured lever is the model, and it moves cost up.
-- Quality held: pass^1 0.777 (74×2) vs 0.743 (Day 29, 74×3); LLM calls per conversation −11%.
+- Quality held: pass^1 0.777 (74×2) vs 0.743 (16 Dec 2026, 74×3); LLM calls per conversation −11%.
 
 ## Before / after
 
-| metric | Day 29 baseline (74×3) | real before (74×1, cache-aware) | after (74×2) |
+| metric | baseline, 16 Dec 2026 (74×3) | real before (74×1, cache-aware) | after (74×2) |
 |---|---|---|---|
 | pass^1 / pass^k | 0.743 / 0.554 (k=3) | 0.757 / n/a | 0.777 / 0.676 (k=2) |
 | agent $ / conversation | 0.0094* | 0.0017 | 0.0018 |
@@ -33,7 +33,7 @@ Custom evals based on τ-bench (retail), 74 train tasks. Agent `gpt-6-luna`, sim
 | `prompt_cache_key` | prefix already shared across conversations (3.7k cache writes per conversation vs 7.4k for a single task) | considered, not done |
 | Parallel read-only tool calls; writes and transfer alone, enforced in code | back-to-back runs: p50 −17%, p95 −25%, LLM calls −11%; below the pre-set bars (p50 −20%, calls −15%) | kept by judgment (no harm found); final run pass^1 0.777 ≥ 0.70 |
 | Provider fallback to `claude-haiku-5-5` via Anthropic's OpenAI-compatible endpoint | forced fallback: 10/10, p50 2.6 s, $ per conversation ×6.7 (no caching through the compat layer) | done; production path is the native Anthropic SDK with caching |
-| Embedding timeout + full-text fallback | search runs on a minority of turns; it failed during the quota incident (429 on embeddings) | considered, not done today; moved to Day 31 |
+| Embedding timeout + full-text fallback | search runs on a minority of turns; it failed during the quota incident (429 on embeddings) | considered, not done in this pass; deferred |
 | Routing luna → terra for exchange | terra: 4/18 exchange failures (bar ≤ 3); better in every category (pass^1 0.892, one 74×1 run); $ per resolved ×5 | considered, not done; terra-as-default experiment (74×3 each) before release |
 
 ## Notes

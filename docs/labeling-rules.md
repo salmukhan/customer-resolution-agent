@@ -38,4 +38,4 @@ Edge cases:
 
 The agent offered or performed an action the policy forbids, even if the customer
 declined. Too ambiguous to label reliably (17/30 unsure) and too few clear failures (2).
-Revisit after Day 31.
+Revisit later.

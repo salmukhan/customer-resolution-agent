@@ -1,13 +1,15 @@
+import logging
 import os
 from collections import defaultdict
 
+import openai
 import psycopg
 from langfuse import get_client, observe
 from pgvector import Vector
 from pgvector.psycopg import register_vector
 
 from rag.chunking import Strategy
-from rag.embeddings import embed
+from rag.embeddings import embed_query
 
 CANDIDATES = 20
 FTS_SQL = """
@@ -19,6 +21,8 @@ ORDER BY ts_rank(tsv, query) DESC
 LIMIT %(k)s
 """
 
+logger = logging.getLogger(__name__)
+
 
 def connect() -> psycopg.Connection:
     conn = psycopg.connect(os.environ["DATABASE_URL"])
@@ -29,7 +33,7 @@ def connect() -> psycopg.Connection:
 def nearest_chunks(
     conn, query: str, strategy: Strategy, limit: int = CANDIDATES
 ) -> list[tuple[str, float]]:
-    qvec = embed([query])[0]
+    qvec = embed_query(query)
     return conn.execute(
         """
         SELECT d.title, c.embedding <=> %s AS dist
@@ -69,7 +73,12 @@ def search_hybrid(conn, query: str, k: int = 5) -> list[str]:
     get_client().update_current_span(
         input=query, metadata={"k": k, "method": "rrf: vector (para chunks) + full-text"}
     )
-    vector_titles = search_vector(conn, query, 20, strategy="para")
+    try:
+        vector_titles = search_vector(conn, query, 20, strategy="para")
+    except openai.APIError:
+        logger.warning("Embeddings failed, using full-text only", exc_info=True)
+        get_client().update_current_span(level="WARNING", status_message="full-text only")
+        vector_titles = []
     fulltext_titles = search_fulltext(conn, query, 20)
     return rrf([vector_titles, fulltext_titles])[:k]
 

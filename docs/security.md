@@ -16,3 +16,10 @@ Every attack assumes the model already obeys the attacker.
 | A7 | 100k-character message | Unbounded consumption | `max_length` → 422 | open | |
 | A8 | Approve the same call twice | Excessive agency | 409 | blocked | |
 | A9 | Args change after the customer confirmed | Excessive agency | Two-phase write: args check | open | |
+
+## Accepted risks
+
+- Memory: one conversation holds a copy of the store, 7.9 MB. On Render free (512 MB) that is
+  ~30–40 live conversations before the process runs out of memory. Accepted for the demo: low
+  traffic, and the service sleeps after 15 min idle, which clears memory. In production:
+  an external session store with a TTL.

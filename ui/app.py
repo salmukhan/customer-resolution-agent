@@ -124,7 +124,7 @@ if st.session_state.handed_off:
     )
 
 input_locked = bool(pending) or st.session_state.handed_off
-if prompt := st.chat_input("Write to support", disabled=input_locked):
+if prompt := st.chat_input("Write to support", disabled=input_locked, max_chars=2000):
     say("user", prompt)
     with st.chat_message("user"):
         st.markdown(prompt)

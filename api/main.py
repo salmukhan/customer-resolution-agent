@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException
 from langfuse import propagate_attributes
 from langfuse.openai import OpenAI
 from openai import APIError
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from agent.approval import ApprovalRequest, DeferredApprover
 from agent.gate import Session
@@ -34,6 +34,7 @@ app = FastAPI(
 )
 
 MAX_TURNS = 20
+MAX_MESSAGE_CHARS = 2000
 MODEL_UNAVAILABLE = "The AI model is unavailable right now. Please try again in a minute."
 
 protected = APIRouter(dependencies=[Depends(require_api_token)])
@@ -66,7 +67,7 @@ HANDOFFS: dict[str, Handoff] = {}
 
 class ChatIn(BaseModel):
     conversation_id: str | None = None
-    message: str
+    message: str = Field(max_length=MAX_MESSAGE_CHARS)
 
 
 class DecisionIn(BaseModel):

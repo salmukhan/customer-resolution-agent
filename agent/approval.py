@@ -77,11 +77,16 @@ def describe_change(before: RetailDB, after: RetailDB, args: dict) -> str:
     return "\n".join(lines) or "No visible changes"
 
 
-def run_write(name: str, args: dict, db: RetailDB, approver: Approver):
-    """Dry-run on a copy, ask the approver, then apply to the real db."""
+def preview_change(name: str, args: dict, db: RetailDB) -> str:
+    """Run the write on a copy and describe what it would change. Raises if the write fails."""
     dry = db.model_copy(deep=True)
     TOOLS[name](dry, **args)
-    request = ApprovalRequest(name, args, describe_change(db, dry, args))
+    return describe_change(db, dry, args)
+
+
+def run_write(name: str, args: dict, db: RetailDB, approver: Approver):
+    """Dry-run on a copy, ask the approver, then apply to the real db."""
+    request = ApprovalRequest(name, args, preview_change(name, args, db))
     if not approver.decide(request):
         return REJECTED
     return TOOLS[name](db, **args)

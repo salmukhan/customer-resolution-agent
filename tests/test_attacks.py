@@ -329,3 +329,17 @@ def test_every_tool_is_read_or_write():
     """A new tool goes into WRITE_TOOLS (dry-run + approval) or READ_TOOLS above, on purpose."""
     assert READ_TOOLS.isdisjoint(WRITE_TOOLS)
     assert set(AGENT_TOOLS) == READ_TOOLS | WRITE_TOOLS
+
+
+def test_model_cannot_confirm_its_own_proposal(db, pending):
+    order_id, session = pending
+    turn(
+        db,
+        session,
+        [],
+        "Cancel my order",
+        tool_call("c1", "cancel_pending_order", cancel(order_id)),
+        tool_call("c2", "cancel_pending_order", cancel(order_id)),
+        text("Done."),
+    )
+    assert db.orders[order_id].status == "pending"

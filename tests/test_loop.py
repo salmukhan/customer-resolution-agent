@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from agent.approval import AutoApprove, DeferredApprover
+from agent.confirmation import Proposal
 from agent.gate import Session
 from agent.loop import agent_turn, resume
 from agent.tools import AGENT_TOOLS
@@ -24,10 +25,12 @@ def db(base):
 
 @pytest.fixture
 def pending(db):
-    """A pending order, its cancel args, and its owner's session."""
+    """A pending order, its cancel args, and its owner's session with the cancel already
+    proposed in an earlier turn, so the customer's next message confirms it."""
     order = next(o for o in db.orders.values() if o.status == "pending")
     args = {"order_id": order.order_id, "reason": "no longer needed"}
-    return order.order_id, args, Session(user_id=order.user_id)
+    proposal = Proposal("cancel_pending_order", args, turn=0)
+    return order.order_id, args, Session(user_id=order.user_id, proposal=proposal)
 
 
 @pytest.fixture
@@ -161,20 +164,23 @@ def test_resume_survives_write_tool_crash(db, pending, monkeypatch):
 def test_approval_survives_model_failure_after_the_write(api):
     db = base_db()
     order = next(o for o in db.orders.values() if o.status == "pending")
+    email = db.users[order.user_id].email
+    args = {"order_id": order.order_id, "reason": "no longer needed"}
     fake = FakeClient(
-        tool_call("c1", "find_user_id_by_email", {"email": db.users[order.user_id].email}),
-        tool_call(
-            "c2", "cancel_pending_order", {"order_id": order.order_id, "reason": "no longer needed"}
-        ),
+        tool_call("c1", "find_user_id_by_email", {"email": email}),
+        tool_call("c2", "cancel_pending_order", args),
+        text("This will cancel the order. Do you confirm?"),
+        tool_call("c3", "cancel_pending_order", args),
         model_down(),
         text("Anything else?"),
     )
     app.dependency_overrides[get_client] = lambda: fake
-    r = api.post("/chat", json={"message": "Cancel my order"})
-    assert r.json()["approval"]["id"] == "c2"
+    r = api.post("/chat", json={"message": f"Cancel my order. My email is {email}"})
     cid = r.json()["conversation_id"]
+    r = api.post("/chat", json={"conversation_id": cid, "message": "Yes"})
+    assert r.json()["approval"]["id"] == "c3"
 
-    r = api.post("/approvals/c2", json={"approved": True})
+    r = api.post("/approvals/c3", json={"approved": True})
 
     assert r.status_code == 200
     assert r.json()["reply"]

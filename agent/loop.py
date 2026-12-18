@@ -14,6 +14,7 @@ from agent.approval import (
     PendingCall,
     run_write,
 )
+from agent.confirmation import is_confirmed, propose
 from agent.fallback import call_with_fallback
 from agent.gate import AUTH_TOOLS, AccessDenied, Session, check_access
 from agent.handoff import STEP_LIMIT_REPLY, TRANSFER_TOOL, Handoff
@@ -47,11 +48,13 @@ def last_customer_message(messages: list[dict]) -> str:
 
 def run_tool(name: str, args: dict, db: RetailDB, session: Session, approver: Approver) -> str:
     check_access(session, args, db)
-    raw = (
-        run_write(name, args, db, approver)
-        if name in WRITE_TOOLS
-        else AGENT_TOOLS[name](db, **args)
-    )
+    if name not in WRITE_TOOLS:
+        raw = AGENT_TOOLS[name](db, **args)
+    elif is_confirmed(session.proposal, name, args, session.turn):
+        session.proposal = None
+        raw = run_write(name, args, db, approver)
+    else:
+        session.proposal, raw = propose(name, args, db, session.turn)
     if name in AUTH_TOOLS:
         session.authenticate(raw)
     if name == TRANSFER_TOOL:
@@ -73,6 +76,7 @@ def agent_turn(
     """Call tools until the model replies with text. Appends every message to `messages`."""
     langfuse = get_client()
     langfuse.update_current_span(input=last_customer_message(messages))
+    session.turn = sum(1 for m in messages if m["role"] == "user")
     counter = 0
     while counter < MAX_STEPS:
         with propagate_attributes(user_id=session.user_id):

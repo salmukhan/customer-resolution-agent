@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from agent.approval import PendingCall
+from agent.confirmation import Proposal
 from agent.handoff import Handoff
 from retail.models import RetailDB
 
@@ -28,6 +29,8 @@ class Session:
     user_id: str | None = None
     pending: PendingCall | None = None
     handoff: Handoff | None = None
+    proposal: Proposal | None = None
+    turn: int = 0
 
     def authenticate(self, user_id: str) -> None:
         if self.user_id is None:

@@ -26,44 +26,54 @@ def order():
 
 
 def use_model(order, *after):
-    """The fake model logs the customer in, asks to cancel the order, then says `after`."""
+    """The fake model logs the customer in and proposes the cancel (c2);
+    after the customer's "yes" it calls the cancel again (c3), then says `after`."""
     order_id, email = order
+    args = {"order_id": order_id, "reason": "no longer needed"}
     fake = FakeClient(
         tool_call("c1", "find_user_id_by_email", {"email": email}),
-        tool_call(
-            "c2", "cancel_pending_order", {"order_id": order_id, "reason": "no longer needed"}
-        ),
+        tool_call("c2", "cancel_pending_order", args),
+        text("This will cancel the order. Do you confirm?"),
+        tool_call("c3", "cancel_pending_order", args),
         *after,
     )
     app.dependency_overrides[get_client] = lambda: fake
 
 
+def ask_and_confirm(api, order):
+    """Customer asks to cancel, then says yes. Returns the response to the "yes"."""
+    _, email = order
+    r = api.post("/chat", json={"message": f"Cancel my order. My email is {email}"})
+    cid = r.json()["conversation_id"]
+    return api.post("/chat", json={"conversation_id": cid, "message": "Yes"})
+
+
 def test_chat_pauses_for_approval(api, order):
     use_model(order)
-    r = api.post("/chat", json={"message": "Cancel my order"})
+    r = ask_and_confirm(api, order)
     assert r.status_code == 200
-    assert r.json()["approval"]["id"] == "c2"
+    assert r.json()["approval"]["id"] == "c3"
 
 
 def test_approve_applies_and_replies(api, order):
     use_model(order, text("Cancelled."))
-    cid = api.post("/chat", json={"message": "Cancel my order"}).json()["conversation_id"]
-    r = api.post("/approvals/c2", json={"approved": True})
+    cid = ask_and_confirm(api, order).json()["conversation_id"]
+    r = api.post("/approvals/c3", json={"approved": True})
     assert r.json()["reply"] == "Cancelled."
     assert CONVERSATIONS[cid].db.orders[order[0]].status == "cancelled"
 
 
 def test_second_decision_is_conflict(api, order):
     use_model(order, text("Cancelled."))
-    api.post("/chat", json={"message": "Cancel my order"})
-    api.post("/approvals/c2", json={"approved": True})
-    r = api.post("/approvals/c2", json={"approved": True})
+    ask_and_confirm(api, order)
+    api.post("/approvals/c3", json={"approved": True})
+    r = api.post("/approvals/c3", json={"approved": True})
     assert r.status_code == 409
 
 
 def test_chat_while_pending_is_conflict(api, order):
     use_model(order)
-    cid = api.post("/chat", json={"message": "Cancel my order"}).json()["conversation_id"]
+    cid = ask_and_confirm(api, order).json()["conversation_id"]
     r = api.post("/chat", json={"conversation_id": cid, "message": "hello?"})
     assert r.status_code == 409
 

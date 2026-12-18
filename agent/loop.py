@@ -16,7 +16,7 @@ from agent.approval import (
 )
 from agent.confirmation import is_confirmed, propose
 from agent.fallback import call_with_fallback
-from agent.gate import AUTH_TOOLS, AccessDenied, Session, check_access
+from agent.gate import AUTH_TOOLS, AccessDenied, Session, check_access, check_grounded
 from agent.handoff import STEP_LIMIT_REPLY, TRANSFER_TOOL, Handoff
 from agent.prompt import SYSTEM_PROMPT
 from agent.tool_schemas import AGENT_TOOL_SCHEMAS, REASON_FIELD
@@ -46,8 +46,12 @@ def last_customer_message(messages: list[dict]) -> str:
     return next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
 
 
-def run_tool(name: str, args: dict, db: RetailDB, session: Session, approver: Approver) -> str:
+def run_tool(
+    name: str, args: dict, db: RetailDB, session: Session, approver: Approver, customer_text: str
+) -> str:
     check_access(session, args, db)
+    if name in AUTH_TOOLS:
+        check_grounded(args, customer_text)
     if name not in WRITE_TOOLS:
         raw = AGENT_TOOLS[name](db, **args)
     elif is_confirmed(session.proposal, name, args, session.turn):
@@ -76,7 +80,9 @@ def agent_turn(
     """Call tools until the model replies with text. Appends every message to `messages`."""
     langfuse = get_client()
     langfuse.update_current_span(input=last_customer_message(messages))
-    session.turn = sum(1 for m in messages if m["role"] == "user")
+    customer_messages = [m["content"] for m in messages if m["role"] == "user"]
+    session.turn = len(customer_messages)
+    customer_text = "\n".join(customer_messages)
     counter = 0
     while counter < MAX_STEPS:
         with propagate_attributes(user_id=session.user_id):
@@ -139,7 +145,7 @@ def agent_turn(
                         args = json.loads(call.function.arguments)
                         reason = args.pop(REASON_FIELD, None)
                         span.update(input=args, metadata={"call_reason": reason})
-                        result = run_tool(name, args, db, session, approver)
+                        result = run_tool(name, args, db, session, approver, customer_text)
                     except AccessDenied as e:
                         result = f"Access denied: {e}"
                         span.update(level="WARNING", status_message=result)

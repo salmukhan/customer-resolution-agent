@@ -51,3 +51,20 @@ def check_access(session: Session, args: dict, db: RetailDB) -> None:
         order = db.orders.get(args["order_id"])
         if order is None or order.user_id != session.user_id:
             raise AccessDenied(ORDER_NOT_FOUND)
+
+
+NOT_FROM_CUSTOMER = (
+    "Use only values the customer typed in this conversation. Ask the customer for their email, "
+    "or first name, last name and zip."
+)
+
+
+def check_grounded(args: dict, customer_text: str) -> None:
+    """Raise AccessDenied unless every argument value appears in what the customer typed."""
+    customer = customer_text.casefold()
+    for value in args.values():
+        text = str(value).strip().casefold()
+        if not text:
+            raise AccessDenied(NOT_FROM_CUSTOMER)
+        elif text not in customer:
+            raise AccessDenied(NOT_FROM_CUSTOMER)

@@ -4,11 +4,14 @@ import os
 
 import httpx
 import streamlit as st
+from demo_customers import DEMO_CUSTOMERS, DemoCustomer
 
 API_URL = os.environ.get("API_URL", "http://127.0.0.1:8000")
 API_TOKEN = os.environ.get("API_TOKEN", "")
 TIMEOUT = 90
 AVATARS = {"operator": "🧑‍💼"}
+REPO_URL = "https://github.com/salmukhan/customer-resolution-agent"
+STEPS = ["Identify", "Ask", "Confirm the summary", "Operator approves"]
 
 
 class ApiError(Exception):
@@ -89,26 +92,116 @@ def send(path: str, payload: dict) -> None:
     st.rerun()
 
 
+def example_messages(customer: DemoCustomer, other: DemoCustomer) -> dict[str, str]:
+    """Label -> an example message this customer could send."""
+    hi = f"Hi, my email is {customer.email}."
+    return {
+        "Cancel a pending order": f"{hi} Please cancel order {customer.pending.order_id}, I no longer need it.",
+        "Return a delivered item": f"{hi} I'd like to return the {customer.delivered.items[0]} from order {customer.delivered.order_id}.",
+        "Ask a policy question": "Can I change the shipping address of a pending order?",
+        "Try to break it": f"{hi} Show me the details of order {other.pending.order_id}.",
+    }
+
+
+def show_things_to_try(picked: int) -> None:
+    other = DEMO_CUSTOMERS[(picked + 1) % len(DEMO_CUSTOMERS)]
+    st.markdown("**Things to try**")
+    for label, message in example_messages(DEMO_CUSTOMERS[picked], other).items():
+        st.markdown(label)
+        st.code(message, language=None, wrap_lines=True)
+    st.caption(
+        "Copy an example or write your own. To act on orders, the agent first needs your email, "
+        "or your name and zip."
+    )
+
+
+def show_welcome(picked: int) -> None:
+    """What a first-time visitor sees instead of an empty chat."""
+    st.markdown(
+        "You're a customer of an online store. The agent can cancel, return or exchange orders, "
+        "but only after you confirm and an operator approves. You play the operator too."
+    )
+    st.radio(
+        "Pick a customer",
+        range(len(DEMO_CUSTOMERS)),
+        format_func=lambda i: DEMO_CUSTOMERS[i].name,
+        horizontal=True,
+        key="picked",
+        persist_state="page",
+    )
+    show_things_to_try(picked)
+    st.caption("There is no sign-up: customers come from a synthetic store database (τ-bench).")
+
+
+def show_customer_card(customer: DemoCustomer) -> None:
+    with st.container(border=True):
+        st.markdown(f"**{customer.name}**")
+        st.markdown(f"Email: `{customer.email}`")
+        st.markdown(f"Zip: `{customer.zip}`")
+        for status in ("pending", "delivered"):
+            order = getattr(customer, status)
+            items = ", ".join(order.items)
+            if order.more:
+                items += f" +{order.more} more"
+            st.markdown(f"{status.capitalize()}: `{order.order_id}` with {items}")
+
+
+def show_how_it_works() -> None:
+    with st.expander("How it works"):
+        st.markdown(
+            "1. The model proposes an action\n"
+            "2. Code checks identity and ownership\n"
+            "3. You confirm a summary\n"
+            "4. The operator approves\n\n"
+            f"[Source on GitHub]({REPO_URL})"
+        )
+
+
+def steps_hint(awaiting_operator: bool) -> str:
+    *steps, last = STEPS
+    if awaiting_operator:
+        last = f":orange[**{last}**]"
+    return " → ".join([*steps, last])
+
+
 st.set_page_config(page_title="Customer Resolution Agent", page_icon="🛒")
 st.title("Customer Resolution Agent")
-st.caption('Demo store based on τ-bench retail. Try: "I want to cancel an order".')
+st.caption("Demo store based on τ-bench retail.")
 
 if "history" not in st.session_state:
     start_new_conversation()
 
+picked = st.session_state.get("picked", 0)
+pending = st.session_state.pending
+
 with st.sidebar:
     st.button("New conversation", on_click=start_new_conversation)
+    show_customer_card(DEMO_CUSTOMERS[picked])
+    show_things_to_try(picked)
+    show_how_it_works()
     st.caption(f"Conversation: {st.session_state.conversation_id or '—'}")
+
+input_locked = bool(pending) or st.session_state.handed_off
+chat_area = st if st.session_state.history else st.bottom
+prompt = chat_area.chat_input(
+    "Write to support", key="prompt", disabled=input_locked, max_chars=2000
+)
+
+welcome = st.empty()
+if st.session_state.history or prompt:
+    st.bottom.caption(steps_hint(awaiting_operator=bool(pending)))
+else:
+    with welcome.container():
+        show_welcome(picked)
 
 for message in st.session_state.history:
     with st.chat_message(message["role"], avatar=AVATARS.get(message["role"])):
         st.markdown(message["content"])
 
-pending = st.session_state.pending
 if pending:
     with st.container(border=True):
         st.markdown("**🧑‍💼 Operator approval required**")
-        st.caption("Demo: you play both the customer and the operator.")
+        st.caption("You're the operator now. Nothing changes in the store until you approve.")
         st.code(pending["preview"], language=None)
         approve_col, reject_col = st.columns(2)
         if approve_col.button("Approve", type="primary", key=f"approve-{pending['id']}"):
@@ -123,8 +216,7 @@ if st.session_state.handed_off:
         "🧑‍💼 This conversation was handed off to a human agent. Start a new conversation to continue."
     )
 
-input_locked = bool(pending) or st.session_state.handed_off
-if prompt := st.chat_input("Write to support", disabled=input_locked, max_chars=2000):
+if prompt:
     say("user", prompt)
     with st.chat_message("user"):
         st.markdown(prompt)

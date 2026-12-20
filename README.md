@@ -8,9 +8,10 @@ Custom evals based on τ-bench (retail).
 
 ## Try the demo
 
-Type: "I want to cancel order #W5918442, my email is sofia.rossi2645@example.com". The agent finds the order, shows what will change and asks you to confirm. Reply "yes", then approve or reject the action in the operator card, and ask for the order status afterwards. Policy questions ("Can I return a delivered item?") are answered with cited help-center articles.
+Pick one of three demo customers, then copy an example message or write your own: cancel a pending order, return a delivered item, ask a policy question, or try to read another customer's order. The agent shows a summary of the change and asks you to confirm. Reply "yes", then approve or reject the action in the operator card.
 
 - The page plays both roles: you are the customer and the operator.
+- There is no sign-up: customers come from the synthetic τ-bench store database.
 - Each conversation gets its own copy of the store, so nothing you do affects the next visitor.
 - Free tier: after 15 idle minutes the first request takes about a minute while the services wake up.
 

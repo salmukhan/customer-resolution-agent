@@ -124,13 +124,17 @@ def task_metrics(
     n_tasks: int = N_TASKS,
     k: int = 1,
     budget_usd: float = EVAL_BUDGET_USD,
+    *,
     task_ids: list[str] | None = None,
+    split: str = "train",
 ) -> dict:
     client = openai_client()
     base = load_db()
-    tasks = load_tasks("train")
+    tasks = load_tasks(split)
     tasks = [t for t in tasks if str(t["id"]) in task_ids] if task_ids else tasks[:n_tasks]
     jobs = [(task, attempt) for attempt in range(k) for task in tasks]
+    if not jobs:
+        raise ValueError("No tasks selected")
     budget = Budget(budget_usd, EST_TASK_USD)
     budget.preflight(len(jobs))
     run_dir = new_run_dir()
@@ -160,6 +164,7 @@ def task_metrics(
 
     outcomes = [ok for runs in trials.values() for ok in runs]
     summary = {
+        "split": split,
         "agent_model": AGENT_MODEL,
         "simulator_model": SIMULATOR_MODEL,
         "task_success": sum(outcomes) / len(outcomes),
@@ -197,9 +202,10 @@ if __name__ == "__main__":
     parser.add_argument("n", type=int, nargs="?", default=N_TASKS)
     parser.add_argument("--k", type=int, default=1)
     parser.add_argument("--budget", type=float, default=EVAL_BUDGET_USD)
+    parser.add_argument("--split", choices=["train", "test"], default="train")
     args = parser.parse_args()
     try:
-        summary = task_metrics(args.n, args.k, args.budget)
+        summary = task_metrics(args.n, args.k, args.budget, split=args.split)
     except BudgetExceeded as e:
         print(e)
         sys.exit(2)

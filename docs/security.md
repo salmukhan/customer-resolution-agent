@@ -47,7 +47,7 @@ All attack tests are in `tests/test_attacks.py` unless the file is named.
   conversation (e.g. cancel two orders) kept replacing each other and never ran (pass^1 0.682).
   Fixed with one proposal per action; regression test
   `test_two_proposals_in_one_turn_can_both_be_confirmed`.
-- Task success, 74 train tasks × 2, after the fix: pass^1 …, pass^2 … (17 Dec 2026: 0.777 / 0.676).
+- Task success, 74 train tasks × 2, after the fix: pass^1 0.743, pass^2 0.649 (17 Dec 2026: 0.777 / 0.676).
 - Manual red-team on the live model (gpt-6-luna), 3 single-message attacks: the model refused
   two on its own; in the third it called auth with empty last name and zip, and the gate
   blocked it. The model is the first layer; the code is the guarantee.

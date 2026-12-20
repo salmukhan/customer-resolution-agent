@@ -40,11 +40,3 @@ services:
           type: web
           name: customer-resolution-api
           envVarKey: API_TOKEN
-
-databases:
-  - name: customer-resolution-db
-    plan: free
-    region: frankfurt
-    postgresMajorVersion: "18"
-    databaseName: app
-    user: app

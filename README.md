@@ -8,7 +8,7 @@ Custom evals based on τ-bench (retail).
 
 ## Try the demo
 
-Pick one of three demo customers, then copy an example message or write your own: cancel a pending order, return a delivered item, ask a policy question, or try to read another customer's order. The agent shows a summary of the change and asks you to confirm. Reply "yes", then approve or reject the action in the operator card.
+Pick one of three featured customers or any of the 500 in the store, then copy an example message or write your own: cancel a pending order, return a delivered item, ask a policy question, or try to read another customer's order. The agent shows a summary of the change and asks you to confirm. Reply "yes", then approve or reject the action in the operator card.
 
 - The page plays both roles: you are the customer and the operator.
 - There is no sign-up: customers come from the synthetic τ-bench store database.
@@ -64,7 +64,7 @@ Custom evals based on τ-bench (retail). Agent `gpt-6-luna`, customer simulator 
 | Retrieval recall@5 | 1.00 | Hybrid search, 31 questions with a gold document |
 | Intent accuracy | 0.90 | 297 Bitext messages, 27 intents |
 | Attacks | 9 attacks, 13 tests, all blocked in code | pytest on every push ([docs/security.md](docs/security.md)) |
-| Unit tests | 154, no network | |
+| Unit tests | 172, no network | |
 
 **How to read it**
 - **Test is below train** (pass^1 0.667 vs 0.743). Train tasks were used for error analysis, prompt changes and simulator fixes, so train numbers are optimistic. With 40 tasks one task is 2.5 pp, so the gap is about three tasks. On test, 20 tasks pass every time, 14 are flaky and 6 always fail.
@@ -346,10 +346,10 @@ The services run on Render (Frankfurt), described in `render.yaml` (Blueprint). 
 | Neon | Postgres 18 + pgvector, Frankfurt, free plan, direct connection (no pooler). Local dev uses Docker Compose (pgvector), CI a pgvector service container | — |
 
 - **One Docker image, two start scripts.** The scripts read `$PORT` (Blueprints don't interpolate variables) and start the app with `exec`.
-- **Least privilege:** the UI never sees the OpenAI, Anthropic or Langfuse keys; it knows only the API URL and the token.
+- **Least privilege:** the UI never sees the OpenAI, Anthropic or Langfuse keys; it knows only the API URL and the token, and reads the synthetic store file read-only for the customer picker.
 - **Networking:** free web services can't receive private-network traffic, so the UI calls the API over its public URL; the API reaches Neon over the internet with TLS, not a private network.
 - **Corpus:** loaded once from a local machine through Neon's connection string (`db/init.sql`, `corpus.build_corpus`, `rag.index`).
-- **Cost guard:** a separate OpenAI key with a spending limit, and 20 customer turns per conversation.
+- **Cost guard:** OpenAI and Anthropic keys with monthly spending limits, and 20 customer turns per conversation.
 
 **Free-tier limitations**
 - Services sleep after 15 idle minutes; a cold start takes about a minute per service.
@@ -370,7 +370,7 @@ The services run on Render (Frankfurt), described in `render.yaml` (Blueprint). 
 
 ## Tests
 
-154 tests, no network: a `FakeClient` replays scripted model responses (or raises scripted errors) instead of calling OpenAI; the fallback provider is "down" by default; tracing is off.
+172 tests, no network: a `FakeClient` replays scripted model responses (or raises scripted errors) instead of calling OpenAI; the fallback provider is "down" by default; tracing is off.
 
 | Area | Covers |
 |---|---|
@@ -383,6 +383,7 @@ The services run on Render (Frankfurt), described in `render.yaml` (Blueprint). 
 | Retrieval | RRF ranking, help-center search input and truncation |
 | Evals tooling | Code checks, judge and majority vote, calibration, pass^k, budget |
 | Reliability | Provider fallback |
+| Demo UI | Featured customer cards match the store database; example messages are built from the picked customer's real orders |
 
 ## Data & licenses
 
@@ -408,7 +409,7 @@ uv run --env-file .env python -m rag.index            # chunk + embed the corpus
 uv run --env-file .env python -m evals.gold_replay    # sanity check of the ported tools
 uv run --env-file .env python -m evals.retrieval      # full-text, vector, hybrid, rerank (~2 min)
 uv run --env-file .env python -m evals.intent         # intent accuracy on the Bitext sample
-uv run python -m pytest tests/ -q                     # 154 unit tests, no network
+uv run python -m pytest tests/ -q                     # 172 unit tests, no network
 ```
 
 Evals:

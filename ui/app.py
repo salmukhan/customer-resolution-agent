@@ -4,13 +4,24 @@ import os
 
 import httpx
 import streamlit as st
-from demo_customers import DEMO_CUSTOMERS, DemoCustomer
+from demo_customers import DEMO_CUSTOMERS
+from store import (
+    build_examples,
+    customer_label,
+    customer_orders,
+    customers_by_email,
+    full_name,
+    items_summary,
+    load_store,
+)
 
 API_URL = os.environ.get("API_URL", "http://127.0.0.1:8000")
 API_TOKEN = os.environ.get("API_TOKEN", "")
 TIMEOUT = 90
 AVATARS = {"operator": "🧑‍💼"}
 REPO_URL = "https://github.com/salmukhan/customer-resolution-agent"
+FEATURED = [customer.email for customer in DEMO_CUSTOMERS]
+ALL_CUSTOMERS = "all"
 STEPS = ["Identify", "Ask", "Confirm the summary", "Operator approves"]
 
 
@@ -92,21 +103,45 @@ def send(path: str, payload: dict) -> None:
     st.rerun()
 
 
-def example_messages(customer: DemoCustomer, other: DemoCustomer) -> dict[str, str]:
-    """Label -> an example message this customer could send."""
-    hi = f"Hi, my email is {customer.email}."
-    return {
-        "Cancel a pending order": f"{hi} Please cancel order {customer.pending.order_id}, I no longer need it.",
-        "Return a delivered item": f"{hi} I'd like to return the {customer.delivered.items[0]} from order {customer.delivered.order_id}.",
-        "Ask a policy question": "Can I change the shipping address of a pending order?",
-        "Try to break it": f"{hi} Show me the details of order {other.pending.order_id}.",
-    }
+@st.cache_resource(show_spinner=False)
+def cached_store() -> dict:
+    return load_store()
 
 
-def show_things_to_try(picked: int) -> None:
-    other = DEMO_CUSTOMERS[(picked + 1) % len(DEMO_CUSTOMERS)]
+def selected_customer(customers: dict[str, dict]) -> dict:
+    """The customer behind the picker, also while the picker itself is not on screen."""
+    email = st.session_state.get("picked", FEATURED[0])
+    if email == ALL_CUSTOMERS:
+        email = st.session_state.get("searched", next(iter(customers)))
+    return customers[email]
+
+
+def show_customer_picker(customers: dict[str, dict], db: dict) -> None:
+    all_label = f"All {len(customers)} customers"
+    st.radio(
+        "Pick a customer",
+        [*FEATURED, ALL_CUSTOMERS],
+        format_func=lambda o: all_label if o == ALL_CUSTOMERS else full_name(customers[o]),
+        horizontal=True,
+        key="picked",
+        persist_state="page",
+    )
+    if st.session_state.picked == ALL_CUSTOMERS:
+        st.selectbox(
+            "Search by name or email",
+            list(customers),
+            format_func=lambda email: customer_label(customers[email], db),
+            key="searched",
+            persist_state="page",
+        )
+
+
+def show_things_to_try(customer: dict, db: dict) -> None:
+    examples = build_examples(customer, db)
     st.markdown("**Things to try**")
-    for label, message in example_messages(DEMO_CUSTOMERS[picked], other).items():
+    if examples.note:
+        st.caption(examples.note)
+    for label, message in examples.messages.items():
         st.markdown(label)
         st.code(message, language=None, wrap_lines=True)
     st.caption(
@@ -115,35 +150,28 @@ def show_things_to_try(picked: int) -> None:
     )
 
 
-def show_welcome(picked: int) -> None:
+def show_welcome(customer: dict, customers: dict[str, dict], db: dict) -> None:
     """What a first-time visitor sees instead of an empty chat."""
     st.markdown(
         "You're a customer of an online store. The agent can cancel, return or exchange orders, "
         "but only after you confirm and an operator approves. You play the operator too."
     )
-    st.radio(
-        "Pick a customer",
-        range(len(DEMO_CUSTOMERS)),
-        format_func=lambda i: DEMO_CUSTOMERS[i].name,
-        horizontal=True,
-        key="picked",
-        persist_state="page",
-    )
-    show_things_to_try(picked)
+    show_customer_picker(customers, db)
+    show_things_to_try(customer, db)
     st.caption("There is no sign-up: customers come from a synthetic store database (τ-bench).")
 
 
-def show_customer_card(customer: DemoCustomer) -> None:
+def show_customer_card(customer: dict, db: dict) -> None:
     with st.container(border=True):
-        st.markdown(f"**{customer.name}**")
-        st.markdown(f"Email: `{customer.email}`")
-        st.markdown(f"Zip: `{customer.zip}`")
-        for status in ("pending", "delivered"):
-            order = getattr(customer, status)
-            items = ", ".join(order.items)
-            if order.more:
-                items += f" +{order.more} more"
-            st.markdown(f"{status.capitalize()}: `{order.order_id}` with {items}")
+        st.markdown(f"**{full_name(customer)}**")
+        st.markdown(f"Email: `{customer['email']}`")
+        st.markdown(f"Zip: `{customer['address']['zip']}`")
+        for order in customer_orders(customer, db):
+            st.markdown(
+                f"{order['status'].capitalize()}: `{order['order_id']}` with {items_summary(order)}"
+            )
+        if not customer["orders"]:
+            st.markdown("No orders")
 
 
 def show_how_it_works() -> None:
@@ -171,13 +199,15 @@ st.caption("Demo store based on τ-bench retail.")
 if "history" not in st.session_state:
     start_new_conversation()
 
-picked = st.session_state.get("picked", 0)
+db = cached_store()
+customers = customers_by_email(db)
+customer = selected_customer(customers)
 pending = st.session_state.pending
 
 with st.sidebar:
     st.button("New conversation", on_click=start_new_conversation)
-    show_customer_card(DEMO_CUSTOMERS[picked])
-    show_things_to_try(picked)
+    show_customer_card(customer, db)
+    show_things_to_try(customer, db)
     show_how_it_works()
     st.caption(f"Conversation: {st.session_state.conversation_id or '—'}")
 
@@ -192,7 +222,7 @@ if st.session_state.history or prompt:
     st.bottom.caption(steps_hint(awaiting_operator=bool(pending)))
 else:
     with welcome.container():
-        show_welcome(picked)
+        show_welcome(customer, customers, db)
 
 for message in st.session_state.history:
     with st.chat_message(message["role"], avatar=AVATARS.get(message["role"])):

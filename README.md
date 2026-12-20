@@ -3,7 +3,7 @@
 A transactional support agent for an online store, built for measurable reliability. It finds the customer and their orders, answers policy questions from a help center with citations, and cancels, returns or exchanges orders by policy. It acts only after the customer confirms and an operator approves.
 
 **Live demo:** https://customer-resolution-ui.onrender.com
-**Results on 40 held-out tasks:** pass^1 TBD, pass^3 TBD · $TBD per conversation · 9 attacks blocked in code, tested on every push
+**Results on 40 held-out tasks:** pass^1 0.67, pass^3 0.50 · $0.002 per conversation · 9 attacks blocked in code, tested on every push
 Custom evals based on τ-bench (retail).
 
 ## Try the demo
@@ -56,16 +56,17 @@ Custom evals based on τ-bench (retail). Agent `gpt-6-luna`, customer simulator 
 
 | Metric | Value | Setup |
 |---|---|---|
-| Task success, held-out test | pass^1 TBD · pass^2 TBD · pass^3 TBD | 40 test tasks × 3, run once. The rule was recorded before the run ([docs/final-eval.md](docs/final-eval.md)) |
+| Task success, held-out test | pass^1 0.667 · pass^2 0.550 · pass^3 0.500 | 40 test tasks × 3, run once. The rule was recorded before the run ([docs/final-eval.md](docs/final-eval.md)) |
 | Task success, train | pass^1 0.743 · pass^2 0.649 | 74 train tasks × 2 |
-| Cost per conversation | $TBD | Agent tokens incl. cache, test run; the simulator is excluded |
-| Latency per agent turn | p50 TBD · p95 TBD | Test run |
+| Cost per conversation | $0.0020 | Agent tokens incl. cache, test run; the simulator adds $0.0045 |
+| Latency per agent turn | p50 3.32 s | Test run; p50 varies with the time of day |
 | Retrieval recall@5 | 1.00 | Hybrid search, 31 questions with a gold document |
 | Intent accuracy | 0.90 | 297 Bitext messages, 27 intents |
 | Attacks | 9 attacks, 13 tests, all blocked in code | pytest on every push ([docs/security.md](docs/security.md)) |
 | Unit tests | 154, no network | |
 
 **How to read it**
+- **Test is below train** (pass^1 0.667 vs 0.743). Train tasks were used for error analysis, prompt changes and simulator fixes, so train numbers are optimistic. With 40 tasks one task is 2.5 pp, so the gap is about three tasks. On test, 20 tasks pass every time, 14 are flaky and 6 always fail.
 - pass^k is the share of tasks that succeed in all k attempts. The gap between pass^1 and pass^3 shows how much a task depends on luck: the same agent can solve a task once and fail it on the next try.
 - Task success is checked by code: the final database must match the one produced by the task's reference actions. Consent and policy are checked separately (see Evaluation).
 - A single run over 74 tasks swings by about ±7 pp, so decisions are made on several attempts per task.

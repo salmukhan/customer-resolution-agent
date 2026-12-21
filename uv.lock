@@ -1446,13 +1446,12 @@ wheels = [
 [[package]]
 name = "resolution-agent"
 version = "0.1.0"
-source = { editable = "." }
+source = { virtual = "." }
 dependencies = [
     { name = "fastapi", extra = ["standard"] },
     { name = "httpx" },
     { name = "langfuse" },
     { name = "openai" },
-    { name = "pandas" },
     { name = "pgvector" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic" },
@@ -1471,7 +1470,6 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "langfuse", specifier = ">=5.3.0" },
     { name = "openai", specifier = ">=3.66.0" },
-    { name = "pandas", specifier = ">=3.1.2" },
     { name = "pgvector", specifier = ">=0.5.1" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9" },
     { name = "pydantic", specifier = ">=2.14.4" },

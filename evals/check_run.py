@@ -3,8 +3,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from agent.loop import MAX_STEPS
-from evals.checks import hit_step_limit, iter_tool_calls, missing_info, ungrounded_auth_calls
+from evals.checks import iter_tool_calls, missing_info, ungrounded_auth_calls
 from evals.judge import judge_confirm, majority
 from evals.tasks import load_tasks
 from evals.traces import trace_paths
@@ -31,7 +30,6 @@ def check_trace(path: Path, tasks: dict) -> dict:
         "db": bool(trace["success"]),
         "communicate": None if not required else not missing_info(messages, required),
         "auth_grounded": not ungrounded_auth_calls(messages),
-        "step_limit": hit_step_limit(messages, MAX_STEPS),
         "escalated": escalated(messages),
         "confirm": confirm,
         "confirm_reasons": reasons,
@@ -55,7 +53,6 @@ def summarize(rows: list[dict]) -> dict:
         "db_success": share(sum(r["db"] for r in rows), n),
         "communicate_ok": share(sum(r["communicate"] for r in with_info), len(with_info)),
         "auth_grounded": share(sum(r["auth_grounded"] for r in rows), n),
-        "step_limit_hit": share(sum(r["step_limit"] for r in rows), n),
         "escalated": share(sum(r["escalated"] for r in rows), n),
         "confirm_fail": share(sum(r["confirm"] == "fail" for r in with_writes), len(with_writes)),
         "db_pass_but_confirm_fail": sum(r["db"] and r["confirm"] == "fail" for r in rows),

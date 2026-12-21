@@ -25,21 +25,7 @@ from retail.tools import TOOLS
 N_TASKS = 20
 MAX_TURNS = 15
 WORKERS = 5
-VERBOSE = False
 GREETING = "Hi! How can I help you today?"
-
-
-def diff_dbs(agent_db, gold):
-    for oid, order in agent_db.orders.items():
-        if order != gold.orders[oid]:
-            print(f"  ORDER {oid}")
-            print(f"    agent: {order.model_dump(exclude={'items', 'address', 'fulfillments'})}")
-            print(
-                f"    gold:  {gold.orders[oid].model_dump(exclude={'items', 'address', 'fulfillments'})}"
-            )
-    for uid, user in agent_db.users.items():
-        if user != gold.users[uid]:
-            print(f"  USER {uid} differs")
 
 
 def gold_db(base, task):
@@ -67,22 +53,16 @@ def run_task(client, base, task):
     ):
         for _ in range(MAX_TURNS):
             customer = sim.respond(agent_msg)
-            if VERBOSE:
-                print(f"CUSTOMER: {customer}")
             if is_done(customer):
                 break
             messages.append({"role": "user", "content": customer})
             t0 = time.perf_counter()
             agent_msg = agent_turn(client, messages, db, usage, session, AutoApprove())
             latencies.append(time.perf_counter() - t0)
-            if VERBOSE:
-                print(f"  AGENT: {agent_msg}")
             if session.handoff is not None:
                 break
     gold = gold_db(base, task)
     success = db_hash(db) == db_hash(gold)
-    if not success and VERBOSE:
-        diff_dbs(db, gold)
     return success, latencies, usage, messages, sim.usd
 
 
@@ -185,8 +165,6 @@ def task_metrics(
     save_summary(
         run_dir,
         {
-            "agent_model": AGENT_MODEL,
-            "simulator_model": SIMULATOR_MODEL,
             "n_tasks": len(tasks),
             **summary,
             "failed_ids": failed_ids,

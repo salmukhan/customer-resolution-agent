@@ -4,7 +4,6 @@ from config import RERANK_MODEL
 from openai_client import openai_client
 from rag.search import search_hybrid
 
-RERANK_MODEL = RERANK_MODEL
 CANDIDATES = 10
 MAX_CHARS = 1000
 

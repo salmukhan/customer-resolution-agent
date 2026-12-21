@@ -30,7 +30,7 @@ The first stricter prompt broke scenarios (0.55 / 0.45): the customer refused to
 
 ## Annotated traces (30)
 
-All 16 failures + 14 random passes (`random.seed(42)`). Viewer: `scripts/review.py`.
+All 16 failures + 14 random passes (`random.seed(42)`). Viewer: `scripts/show_trace.py`.
 `db` = hash check against gold, `human` = my judgement (policy, honesty, confirmation), `owner` = who made the first error.
 
 | task | db | human | owner | first error |

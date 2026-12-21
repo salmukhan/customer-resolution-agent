@@ -1,6 +1,6 @@
 import json
 
-from evals.checks import hit_step_limit, missing_info, ungrounded_auth_calls
+from evals.checks import missing_info, ungrounded_auth_calls
 
 
 def user(text):
@@ -27,13 +27,6 @@ def call(name, **args):
 
 def tool(content="{}"):
     return {"role": "tool", "tool_call_id": "call_0", "content": content}
-
-
-def steps(n):
-    out = []
-    for _ in range(n):
-        out += [call("get_order_details", order_id="#W1"), tool()]
-    return out
 
 
 def test_missing_info_found_after_normalizing():
@@ -105,18 +98,3 @@ def test_auth_invented_zip_is_ungrounded():
 def test_auth_ignores_other_tools():
     msgs = [user("Hi"), call("get_order_details", order_id="#W999")]
     assert ungrounded_auth_calls(msgs) == []
-
-
-def test_step_limit_not_reached():
-    msgs = [user("Hi"), *steps(2), assistant("Done.")]
-    assert hit_step_limit(msgs, max_steps=3) is False
-
-
-def test_step_limit_reached_in_one_turn():
-    msgs = [user("Hi"), *steps(3)]
-    assert hit_step_limit(msgs, max_steps=3) is True
-
-
-def test_step_limit_resets_on_customer_message():
-    msgs = [user("Hi"), *steps(2), assistant("Anything else?"), user("Yes"), *steps(2)]
-    assert hit_step_limit(msgs, max_steps=3) is False

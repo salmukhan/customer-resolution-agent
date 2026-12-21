@@ -15,16 +15,6 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-  api:
-    build: .
-    env_file: .env
-    environment:
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/app
-    ports:
-      - "8000:8000"
-    depends_on:
-      db:
-        condition: service_healthy
 
 volumes:
   pgdata:

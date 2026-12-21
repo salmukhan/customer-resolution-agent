@@ -1,6 +1,13 @@
 import pytest
 
-from ui.store import build_examples, customer_label, items_summary, load_store
+from ui.store import (
+    FEATURED,
+    build_examples,
+    customer_label,
+    customers_by_email,
+    items_summary,
+    load_store,
+)
 
 CANCEL = "Cancel a pending order"
 RETURN = "Return a delivered item"
@@ -79,6 +86,10 @@ def test_neither_pending_nor_delivered():
     examples = examples_for("neither")
     assert list(examples.messages) == [POLICY, BREAK]
     assert examples.note == "No pending or delivered orders: try a policy question."
+
+
+def test_featured_customers_exist_in_the_store():
+    assert set(FEATURED) <= set(customers_by_email(load_store()))
 
 
 def test_every_store_customer_gets_matching_examples():

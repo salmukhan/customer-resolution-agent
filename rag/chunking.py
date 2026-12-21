@@ -1,10 +1,7 @@
-import os
-from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
-import psycopg
 from psycopg.rows import class_row
 
 Strategy = Literal["doc", "para"]
@@ -63,17 +60,3 @@ def build_chunks(docs: list[Doc]) -> list[Chunk]:
                     Chunk(document_id=doc.id, strategy=strategy, chunk_index=i, content=text)
                 )
     return chunks
-
-
-if __name__ == "__main__":
-    with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
-        docs = load_docs(conn)
-        chunks = build_chunks(docs)
-
-        print(Counter(c.strategy for c in chunks))
-        for s in STRATEGIES:
-            print(s, "max_len:", max(len(c.content) for c in chunks if c.strategy == s))
-
-        policy_ids = {d.id for d in docs if d.kind == "policy"}
-        for c in [c for c in chunks if c.strategy == "para" and c.document_id in policy_ids][:3]:
-            print(c.content, "\n---")

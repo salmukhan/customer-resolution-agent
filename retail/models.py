@@ -1,6 +1,6 @@
 # Adapted from tau2-bench v2.0.0 (MIT)
 
-from typing import Any, Dict, List, Literal, Optional, Union
+from typing import Dict, List, Literal, Optional, Union
 
 from pydantic import BaseModel, Field
 
@@ -160,15 +160,3 @@ class RetailDB(BaseModel):
     )
     users: Dict[str, User] = Field(description="Dictionary of all users indexed by user ID")
     orders: Dict[str, Order] = Field(description="Dictionary of all orders indexed by order ID")
-
-    def get_statistics(self) -> dict[str, Any]:
-        num_products = len(self.products)
-        num_users = len(self.users)
-        num_orders = len(self.orders)
-        total_num_items = sum(len(product.variants) for product in self.products.values())
-        return {
-            "num_products": num_products,
-            "num_users": num_users,
-            "num_orders": num_orders,
-            "total_num_items": total_num_items,
-        }

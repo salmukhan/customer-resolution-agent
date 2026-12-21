@@ -32,14 +32,3 @@ def ungrounded_auth_calls(messages: list[dict]) -> list[tuple[str, dict]]:
             if any(not v.strip() or normalize(v) not in said for v in values):
                 result.append((name, args))
     return result
-
-
-def hit_step_limit(messages: list[dict], max_steps: int) -> bool:
-    calls = 0
-    for m in messages:
-        if m["role"] == "user":
-            calls = 0
-        calls += len(m.get("tool_calls") or [])
-        if calls >= max_steps:
-            return True
-    return False

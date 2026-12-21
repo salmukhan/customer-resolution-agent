@@ -33,15 +33,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Bitext customer support dataset
-
-- Source: https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset, by Bitext
-- License: Community Data License Agreement – Sharing, Version 1.0 (CDLA-Sharing-1.0): https://cdla.dev/sharing-1-0/
-- File: `data/bitext_sample.jsonl`
-- Changes: a random sample of 297 rows (11 for each of the 27 intents), with only the `instruction`, `category` and `intent` columns kept
-
-The sample is shared under the same license, CDLA-Sharing-1.0.
-
 ## Help-center corpus
 
 Derived from the τ²-bench retail data above (MIT). `corpus/build_corpus.py` builds it from the sections of `policy.md` and the products in `db.json`.

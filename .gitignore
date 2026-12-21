@@ -12,3 +12,7 @@ runs/
 .env
 data/raw/
 *.log
+
+# Local files
+.DS_Store
+.vscode/

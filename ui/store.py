@@ -6,6 +6,11 @@ from pathlib import Path
 
 DB_PATH = Path(__file__).parent.parent / "data/tau_retail/db.json"
 ITEMS_SHOWN = 2
+FEATURED = [
+    "sofia.rossi2645@example.com",
+    "juan.nguyen7877@example.com",
+    "harper.ito2682@example.com",
+]
 
 
 @dataclass(frozen=True)

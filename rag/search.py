@@ -11,7 +11,6 @@ from pgvector.psycopg import register_vector
 from rag.chunking import Strategy
 from rag.embeddings import embed_query
 
-CANDIDATES = 20
 FTS_SQL = """
 SELECT title
 FROM documents,
@@ -30,9 +29,7 @@ def connect() -> psycopg.Connection:
     return conn
 
 
-def nearest_chunks(
-    conn, query: str, strategy: Strategy, limit: int = CANDIDATES
-) -> list[tuple[str, float]]:
+def nearest_chunks(conn, query: str, strategy: Strategy, limit: int) -> list[tuple[str, float]]:
     qvec = embed_query(query)
     return conn.execute(
         """
@@ -90,17 +87,3 @@ def fetch_bodies(conn, titles: list[str]) -> dict[str, str]:
         (titles,),
     ).fetchall()
     return dict(rows)
-
-
-if __name__ == "__main__":
-    queries = [
-        "I want my money back, the shoes don't fit",
-        "can I change where my package is going?",
-        "do you have wireless headphones in black?",
-    ]
-    with connect() as conn:
-        for query in queries:
-            print(f"\n{query}")
-            for title, dist in nearest_chunks(conn, query, "doc", 5):
-                print(f"  {dist:.3f}  {title}")
-            print("  para:", search_vector(conn, query, 5, "para"))

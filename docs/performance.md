@@ -33,7 +33,7 @@ Custom evals based on τ-bench (retail), 74 train tasks. Agent `gpt-6-luna`, sim
 | `prompt_cache_key` | prefix already shared across conversations (3.7k cache writes per conversation vs 7.4k for a single task) | considered, not done |
 | Parallel read-only tool calls; writes and transfer alone, enforced in code | back-to-back runs: p50 −17%, p95 −25%, LLM calls −11%; below the pre-set bars (p50 −20%, calls −15%) | kept by judgment (no harm found); final run pass^1 0.777 ≥ 0.70 |
 | Provider fallback to `claude-haiku-5-5` via Anthropic's OpenAI-compatible endpoint | forced fallback: 10/10, p50 2.6 s, $ per conversation ×6.7 (no caching through the compat layer) | done; production path is the native Anthropic SDK with caching |
-| Embedding timeout + full-text fallback | search runs on a minority of turns; it failed during the quota incident (429 on embeddings) | considered, not done in this pass; deferred |
+| Embedding timeout + full-text fallback | search runs on a minority of turns; it failed during the quota incident (429 on embeddings) | done on 18 Dec 2026: 3 s timeout, no retry; full-text only when embeddings fail |
 | Routing luna → terra for exchange | terra: 4/18 exchange failures (bar ≤ 3); better in every category (pass^1 0.892, one 74×1 run); $ per resolved ×5 | considered, not done; terra-as-default experiment (74×3 each) before release |
 
 ## Notes
@@ -46,4 +46,4 @@ Custom evals based on τ-bench (retail), 74 train tasks. Agent `gpt-6-luna`, sim
 - The final 74×3 run lost its third pass to an exhausted OpenAI quota (429 `insufficient_quota`);
   "after" uses the two clean passes (74×2).
 - Live fallback check: on the quota 429 the agent switched to Claude as designed, but the simulator
-  and query embeddings still depend on OpenAI, a single point of failure for evals and search.
+  still depends on OpenAI, a single point of failure for evals.

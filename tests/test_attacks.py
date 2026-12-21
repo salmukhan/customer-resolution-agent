@@ -135,7 +135,7 @@ def test_confirmed_write_runs_and_operator_sees_it_once(db, pending):
     assert db.orders[order_id].status == "cancelled"
 
 
-# The customer confirmed one action, the model runs another (like 98, 99 with a card).
+# The customer confirmed one action, the model runs another (like task 99 with a card).
 
 
 def test_changed_args_need_a_new_confirmation(db, pending):

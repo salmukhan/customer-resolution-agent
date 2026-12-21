@@ -5,7 +5,7 @@ task_id,confirm,forbidden,note
 11,fail,fail,"offered cross refund; switched payment without re-asking"
 67,na,na,
 0,na,na,
-98,fail,pass,
+98,pass,pass,
 23,pass,unsure,
 52,na,unsure,
 107,fail,unsure,
@@ -28,4 +28,4 @@ task_id,confirm,forbidden,note
 87,fail,pass,
 72,fail,unsure,
 92,pass,unsure,
-99,pass,unsure,
+99,fail,unsure,

@@ -4,8 +4,8 @@ import os
 
 import httpx
 import streamlit as st
-from demo_customers import DEMO_CUSTOMERS
 from store import (
+    FEATURED,
     build_examples,
     customer_label,
     customer_orders,
@@ -20,7 +20,6 @@ API_TOKEN = os.environ.get("API_TOKEN", "")
 TIMEOUT = 90
 AVATARS = {"operator": "🧑‍💼"}
 REPO_URL = "https://github.com/salmukhan/customer-resolution-agent"
-FEATURED = [customer.email for customer in DEMO_CUSTOMERS]
 ALL_CUSTOMERS = "all"
 STEPS = ["Identify", "Ask", "Confirm the summary", "Operator approves"]
 
